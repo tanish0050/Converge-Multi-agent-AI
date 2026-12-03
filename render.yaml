@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: workroom-agent-team
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: python -m agent_team.webapp
+    healthCheckPath: /health
+    envVars:
+      - key: AGENT_TEAM_HOST
+        value: 0.0.0.0
+      - key: OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: AGENT_TEAM_ACCESS_KEY
+        generateValue: true

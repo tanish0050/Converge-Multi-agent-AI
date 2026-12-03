@@ -1,0 +1,26 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.openai.example
+
+# Virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Build files
+dist/
+build/
+*.egg-info/
+
+# IDE
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

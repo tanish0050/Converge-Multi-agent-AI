@@ -1,0 +1,10 @@
+streamlit
+langgraph
+langchain
+langchain-openai
+langchain-tavily
+python-dotenv
+pypdf
+pymupdf
+pandas
+plotly
