@@ -202,20 +202,6 @@ tests/
 render.yaml          # Render Blueprint
 ```
 
-## Interview overview
-
-**Short project pitch:**
-“Converge is a Python-based multi-agent AI workspace. It coordinates role-specific Planner, Researcher, Reviewer, and Editor prompts, with configurable fast, quick, and full-team workflows. It supports OAuth/email sign-in, page-aware PDF analysis, selected Google Drive import, and exportable answers. The model is provided by an external API; Converge focuses on orchestration, context handoffs, document handling, and the user experience.”
-
-**Engineering decisions worth discussing:**
-
-- Separate orchestration (`orchestrator.py`) from provider calls (`llm.py`) and the web/API layer (`webapp.py`).
-- Run independent planning and research work concurrently, then pass their outputs to later roles.
-- Offer a one-call mode to trade some specialist review for lower latency and fewer model calls.
-- Extract PDFs page by page and preserve page labels; retain the original when text is missing or shortened so capable providers can inspect it.
-- Test workflow selection, provider payloads, sign-in behavior, email delivery requests, and PDF generation without making live external API calls.
-- Be explicit about deployment trade-offs: ephemeral hosting affects server-side sessions and SQLite state, while browser history remains client-side.
-
 ## License and affiliation
 
 No license file is currently included in this repository. Converge is an independent project and is not affiliated with OpenAI, Google, Brevo, or Render.
