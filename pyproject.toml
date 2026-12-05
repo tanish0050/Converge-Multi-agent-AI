@@ -7,7 +7,11 @@ name = "autonomous-multi-agent"
 version = "0.1.0"
 description = "A lightweight multi-agent task orchestration demo"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "google-auth[requests]>=2.0",
+    "pymupdf>=1.24",
+    "pypdf>=5.0",
+]
 
 [project.scripts]
 agent-team = "agent_team.cli:main"
@@ -15,3 +19,6 @@ agent-team-web = "agent_team.webapp:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_team*"]
+
+[tool.setuptools.package-data]
+agent_team = ["*.html"]

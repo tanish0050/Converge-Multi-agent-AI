@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy — Converge</title>
+</head>
+<body style="font:16px/1.65 system-ui,sans-serif;max-width:760px;margin:48px auto;padding:0 22px;color:#242821">
+  <h1>Converge Privacy Notice</h1>
+  <h2>Sign-in and account information</h2>
+  <p>You can sign in with Google or verify your email address with a one-time code. Google provides a verified email address and display name; email-code sign-in uses the address you verify and the name you provide. A minimal account record (verified email address, display name, and first-seen time) is stored in the configured SQLite database so both methods share one account and welcome emails are not repeated. Converge does not store Google passwords or one-time codes. Email codes are hashed in memory, expire after 10 minutes, and are removed after use or service restart.</p>
+  <p>For a first successful sign-in, your verified email address receives a short welcome message through the site's configured SMTP provider. Returning sign-ins do not trigger another welcome message. Sign-in sessions and Google authorization tokens are held in server memory and are removed when you sign out, the session expires, or the service restarts. The account record remains in the configured database until the site owner removes it.</p>
+  <h2>Google Drive files</h2>
+  <p>Converge requests limited Drive access so you can select a PDF in Google Picker. Only the file you select is imported. Its contents are held in memory for the request and sent to the configured AI model provider to produce your answer. Converge does not keep a server-side copy of the PDF.</p>
+  <h2>Prompts and answers</h2>
+  <p>Prompts, attachments, and conversation context are sent to the configured model provider for processing. Converge saves recent prompts and answers only in your browser's local storage, scoped to the signed-in email account on that browser. The model provider may process or retain content according to its own terms and privacy policy.</p>
+  <h2>Sharing and control</h2>
+  <p>Google account data and selected files are used to provide sign-in, Drive import, and the requested model response. You can sign out in the app and revoke Converge's Google access in your Google Account security settings. For privacy questions, use the support contact shown on the Google consent screen.</p>
+</body>
+</html>

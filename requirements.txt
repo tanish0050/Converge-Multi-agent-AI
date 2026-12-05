@@ -4,6 +4,7 @@ langchain
 langchain-openai
 langchain-tavily
 python-dotenv
+google-auth[requests]>=2.0
 pypdf
 pymupdf
 pandas

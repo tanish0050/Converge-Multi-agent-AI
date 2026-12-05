@@ -3,8 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f0e7">
+  <meta name="theme-color" content="#101412">
   <title>Converge — Multi-Agent Research Studio</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme =
+        localStorage.getItem('converge-theme-v2') === 'midnight' ? 'midnight' : 'paper';
+    } catch {
+      document.documentElement.dataset.theme = 'midnight';
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
@@ -199,61 +207,481 @@
     :root[data-theme="cinematic"] .footer{border-top-color:#75bbc326;color:#6f8d9b}
     :root[data-theme="cinematic"] .particle{background:#62dce18a;box-shadow:0 0 9px #62dce188}
   </style>
+  <style>
+    main.wrap{grid-template-areas:"hero composer" "agents agents" "history history" "results results" "footer footer"}
+    .top-nav a{padding:7px 9px;border-radius:5px;transition:background .16s,color .16s}
+    .top-nav a:hover{background:#f0e9dc}
+    .history-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:3px;border-radius:10px;background:#f1e6db;color:#a44231;font-size:9px}
+    .composer-topline a{color:#8e5849;text-decoration:none;font:9px "DM Mono",monospace;letter-spacing:.08em}
+    .composer-topline a:hover{color:#a44231;text-decoration:underline}
+    .note span{margin-left:8px;color:#a44231}
+    .note:after{content:" · Ctrl/⌘ + K focuses prompt";color:#a44231}
+    .confluence{height:248px;max-width:450px}
+    .history{grid-area:history;border:1px solid #ded7ca;border-radius:10px;background:#fffdf8;padding:22px 24px;box-shadow:0 6px 20px #3a2b1608}
+    .history-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:15px}
+    .history-head .eyebrow{font-size:9px}
+    .history-head h2{margin:4px 0;font:500 24px "Fraunces",Georgia,serif;color:#292d26}
+    .history-head p{margin:0;color:#77766d;font-size:11px}
+    #clear-history{border:1px solid #ded6c9;border-radius:5px;background:#faf7f0;color:#777168;padding:8px 11px;font:10px "DM Sans",sans-serif;cursor:pointer}
+    #clear-history:hover:not(:disabled){border-color:#b54330;color:#a44231}
+    #clear-history:disabled{opacity:.45;cursor:default}
+    .history-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .history-empty{grid-column:1/-1;border:1px dashed #ded6c9;border-radius:6px;padding:16px;color:#858176;font-size:12px;text-align:center}
+    .history-item{min-width:0;text-align:left;border:1px solid #e4ddd1;border-radius:7px;background:#faf7f0;padding:13px;cursor:pointer;transition:border-color .16s,transform .16s,box-shadow .16s}
+    .history-item:hover{border-color:#c99581;transform:translateY(-2px);box-shadow:0 6px 16px #382e1b10}
+    .history-item strong,.history-item span{display:block;overflow:hidden;text-overflow:ellipsis}
+    .history-item strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;color:#33372f;font:500 13px/1.45 "DM Sans",sans-serif}
+    .history-item span{margin-top:7px;color:#827d72;font:9px "DM Mono",monospace;white-space:nowrap}
+    .history-item p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:8px 0 0;color:#69695f;font-size:11px;line-height:1.5}
+    .history-notice{margin:9px 0 0;color:#a44231;font-size:10px}
+    :root[data-theme="midnight"] .top-nav a:hover{background:#26322a}
+    :root[data-theme="midnight"] .history{background:#202823;border-color:#3a453d}
+    :root[data-theme="midnight"] .history-head h2,:root[data-theme="midnight"] .history-item strong{color:#f2f1e9}
+    :root[data-theme="midnight"] .history-head p,:root[data-theme="midnight"] .history-item p{color:#aab3a9}
+    :root[data-theme="midnight"] .history-item,:root[data-theme="midnight"] .history-empty,:root[data-theme="midnight"] #clear-history{background:#19211c;border-color:#3a453d;color:#d6dbd2}
+    :root[data-theme="midnight"] .history-count{background:#303a32;color:#f0a58e}
+    @media(max-width:860px){.top{gap:7px}.top-nav{gap:4px}.top-nav>a{padding:5px;font-size:9px}.top-nav>a:first-child,.theme-picker>span{display:none}.brand{font-size:19px}.status{padding:5px 7px;font-size:8px}}
+    @media(max-width:880px){main.wrap{grid-template-areas:"hero" "composer" "agents" "history" "results" "footer"}}
+    @media(max-width:700px){.history{padding:17px 14px}.history-list{grid-template-columns:1fr 1fr}.confluence{height:228px}.top-nav{gap:4px}.top-nav a{padding:6px 5px}}
+    @media(max-width:430px){.history-list{grid-template-columns:1fr}.history-head h2{font-size:21px}.history-head p{max-width:230px}.composer-topline a{font-size:8px}}
+  </style>
+  <style>
+    section[hidden],form[hidden]{display:none!important}
+    .top-nav a[aria-current="page"]{background:#f1e6db;color:#983b2d;font-weight:700}
+    main[data-view="activity"],main[data-view="playbook"],main[data-view="team"]{display:flex;flex-direction:column;align-items:stretch;gap:18px;min-height:calc(100vh - 150px);padding-top:34px}
+    main[data-view="activity"]>.history,main[data-view="playbook"]>.playbook,main[data-view="team"]>.team-overview,main[data-view="team"]>.agents{width:100%;max-width:1080px;margin:0 auto}
+    .team-overview,.playbook{border:1px solid #ded7ca;border-radius:10px;background:#fffdf8;padding:26px 28px;box-shadow:0 6px 20px #3a2b1608}
+    .team-overview h2,.playbook-head h2{margin:8px 0;font:500 clamp(25px,4vw,36px)/1.15 "Fraunces",Georgia,serif;color:#292d26}
+    .team-overview>p,.playbook-head p{max-width:680px;margin:0;color:#77766d;font-size:13px;line-height:1.7}
+    .team-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+    .team-stats div{display:flex;align-items:center;gap:11px;border-top:1px solid #e4ddd1;padding:13px 4px;color:#68675e;font-size:11px}
+    .team-stats strong{color:#b54330;font:italic 24px "Fraunces",Georgia,serif}
+    .history-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:0 0 14px}
+    .history-stat{border:1px solid #e6dfd4;border-radius:6px;background:#faf7f0;padding:12px}
+    .history-stat strong{display:block;color:#a44231;font:500 23px "Fraunces",Georgia,serif}
+    .history-stat span{color:#77766d;font:9px "DM Mono",monospace;letter-spacing:.04em}
+    .playbook{min-height:55vh}
+    .playbook-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid #e5ded3}
+    .template-search{display:grid;gap:6px;width:min(330px,100%);color:#77766d;font:9px "DM Mono",monospace;letter-spacing:.08em}
+    .template-search input{height:40px;border:1px solid #ded8cc;border-radius:6px;background:#fbf8f1;color:#30342c;padding:0 12px;font:13px "DM Sans",sans-serif}
+    .template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:18px}
+    .template-card{display:flex;flex-direction:column;align-items:flex-start;min-height:190px;border:1px solid #e4ddd1;border-radius:8px;background:#faf7f0;padding:16px;text-align:left}
+    .template-card>span{color:#a44231;font:9px "DM Mono",monospace;letter-spacing:.08em}
+    .template-card h3{margin:9px 0 6px;color:#33372f;font:500 18px "Fraunces",Georgia,serif}
+    .template-card p{flex:1;margin:0 0 14px;color:#69695f;font-size:12px;line-height:1.55}
+    .template-card button{border:1px solid #d9c8b7;border-radius:5px;background:#fffdf8;color:#963e30;padding:8px 11px;font:600 10px "DM Sans",sans-serif;cursor:pointer}
+    .template-card button:hover{background:#f4e9de;border-color:#c99581}
+    .template-empty{padding:30px;text-align:center;color:#77766d;font-size:12px}
+    :root[data-theme="midnight"] .top-nav a[aria-current="page"]{background:#303a32;color:#f0a58e}
+    :root[data-theme="midnight"] .team-overview,:root[data-theme="midnight"] .playbook{background:#202823;border-color:#3a453d}
+    :root[data-theme="midnight"] .team-overview h2,:root[data-theme="midnight"] .playbook-head h2,:root[data-theme="midnight"] .template-card h3{color:#f2f1e9}
+    :root[data-theme="midnight"] .team-overview>p,:root[data-theme="midnight"] .playbook-head p,:root[data-theme="midnight"] .team-stats div,:root[data-theme="midnight"] .template-card p,:root[data-theme="midnight"] .template-empty{color:#aab3a9}
+    :root[data-theme="midnight"] .team-stats div,:root[data-theme="midnight"] .playbook-head{border-color:#3a453d}
+    :root[data-theme="midnight"] .history-stat,:root[data-theme="midnight"] .template-card{background:#19211c;border-color:#3a453d}
+    :root[data-theme="midnight"] .history-stat span,:root[data-theme="midnight"] .template-card>span{color:#b8c0b5}
+    :root[data-theme="midnight"] .template-search input,:root[data-theme="midnight"] .template-card button{background:#26322a;border-color:#465349;color:#e3e6dc}
+    @media(max-width:880px){.playbook-head{align-items:stretch;flex-direction:column}.template-search{width:100%}.template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.top{height:auto;min-height:64px;flex-wrap:wrap;padding:9px 0 5px}.top-nav{order:2;width:100%;justify-content:space-between;gap:2px;overflow:visible;padding:0 0 4px}.top-nav>a,.top-nav>a:first-child{display:inline-flex!important;font-size:9px;padding:5px 4px}.theme-picker{display:none}.team-overview,.playbook{padding:20px 16px}.team-stats{grid-template-columns:1fr 1fr}.template-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:430px){.template-grid{grid-template-columns:1fr}.template-card{min-height:155px}.history-stats{gap:5px}.history-stat{padding:9px}.history-stat span{font-size:8px}.team-stats{gap:4px}}
+  </style>
+  <style>
+    .status{display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .conversation-user{display:flex;align-items:flex-start;gap:10px;margin:0 0 18px auto;padding:12px 15px;max-width:min(86%,680px);border:1px solid #e4ddd1;border-radius:10px;background:#f7f1e7;color:#34372f}
+    .conversation-user strong{flex:0 0 auto;color:#a44231;font:9px "DM Mono",monospace;letter-spacing:.08em;padding-top:3px}
+    .conversation-user p{margin:0;font:13px/1.65 "DM Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+    .follow-answer{border:1px solid #e4ddd1;border-radius:8px;background:#fffdf8;padding:15px 17px}
+    .follow-answer h3{margin:0 0 8px;font:10px "DM Mono",monospace;letter-spacing:.08em;text-transform:uppercase}
+    :root[data-theme="midnight"] .conversation-user{background:#26322a;border-color:#465349;color:#e3e6dc}
+    :root[data-theme="midnight"] .conversation-user strong{color:#f0a58e}
+    :root[data-theme="midnight"] .follow-answer{background:#202823;border-color:#3a453d}
+    .top{height:auto;min-height:82px;gap:14px;padding:12px 0}
+    .brand{font-size:23px}
+    .brand-sub{font-size:10px;letter-spacing:.11em}
+    .top-nav{gap:12px}
+    .top-nav>a{font-size:11px;padding:8px 10px}
+    .status{max-width:250px}
+    main[data-view="activity"],main[data-view="playbook"],main[data-view="team"]{gap:24px;padding-top:42px}
+    .team-overview,.playbook{padding:34px}
+    .team-overview h2,.playbook-head h2{margin:12px 0 15px;line-height:1.22}
+    .team-overview>p,.playbook-head p{font-size:14px;line-height:1.85}
+    .team-stats{gap:16px;margin-top:28px}
+    .team-stats div{gap:14px;padding:18px 8px;font-size:12px;line-height:1.6}
+    .team-builder{margin-top:30px;padding-top:25px;border-top:1px solid #e4ddd1}
+    .team-builder-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+    .team-builder-head h3{margin:0 0 7px;color:#292d26;font:500 22px/1.3 "Fraunces",Georgia,serif}
+    .team-builder-head p{margin:0;color:#77766d;font-size:12px;line-height:1.7}
+    #reset-team{flex:0 0 auto;border:1px solid #d9c8b7;border-radius:5px;background:#fffdf8;color:#963e30;padding:9px 13px;font:600 11px "DM Sans",sans-serif;cursor:pointer}
+    #reset-team:hover{background:#f4e9de;border-color:#c99581}
+    .team-choice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+    .team-choice{display:flex;align-items:flex-start;gap:11px;min-width:0;min-height:108px;padding:15px;border:1px solid #e4ddd1;border-radius:8px;background:#faf7f0;cursor:pointer}
+    .team-choice input{width:17px;height:17px;flex:0 0 auto;margin:2px 0 0;accent-color:#a44231}
+    .team-choice>span{display:flex;flex-direction:column;gap:6px;min-width:0}
+    .team-choice strong{color:#33372f;font:600 13px "DM Sans",sans-serif}
+    .team-choice small{color:#69695f;font:11px/1.6 "DM Sans",sans-serif}
+    .team-choice.team-required{cursor:default;background:#f1ece2}
+    .team-required-mark{color:#a44231;font:8px "DM Mono",monospace;letter-spacing:.08em}
+    .team-workflow,.team-summary,.team-notice{margin:14px 0 0;color:#77766d;font-size:11px;line-height:1.7}
+    .team-summary{color:#3f6849;font-weight:600}
+    .team-notice:empty{display:none}
+    .agent{padding:21px 20px;min-height:116px}
+    .agent-head{color:#34372f;font-size:13px}
+    .agent p{font-size:12px;line-height:1.75}
+    :root[data-theme="midnight"] .team-builder{border-color:#3a453d}
+    :root[data-theme="midnight"] .team-builder-head h3{color:#f2f1e9}
+    :root[data-theme="midnight"] .team-builder-head p,:root[data-theme="midnight"] .team-workflow,:root[data-theme="midnight"] .team-choice small,:root[data-theme="midnight"] .team-notice{color:#b5c0b6}
+    :root[data-theme="midnight"] .team-choice{background:#19211c;border-color:#3a453d}
+    :root[data-theme="midnight"] .team-choice strong,:root[data-theme="midnight"] .agent-head{color:#f0efe8}
+    :root[data-theme="midnight"] .team-choice.team-required{background:#26322a}
+    :root[data-theme="midnight"] #reset-team{background:#26322a;border-color:#465349;color:#f0a58e}
+    :root[data-theme="midnight"] #reset-team:hover{background:#303a32}
+    :root[data-theme="midnight"] .team-summary{color:#acd3ad}
+    :root[data-theme="midnight"] .agent p{color:#b8c2b9}
+    @media(max-width:1100px){.top{flex-wrap:wrap}.top-nav{flex:1 1 100%;width:100%;justify-content:space-between}}
+    @media(max-width:980px){.brand-sub{display:none}.top{gap:10px}.top-nav{gap:7px}}
+    @media(max-width:860px){.top{min-height:72px}.top-nav{gap:4px}.top-nav>a{font-size:9px;padding:5px}.team-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.team-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.top{height:auto;min-height:66px;flex-wrap:wrap;padding:9px 0 6px}.top-nav{order:2;width:100%;justify-content:space-between;gap:3px;overflow:visible;padding:0 0 5px}.top-nav>a,.top-nav>a:first-child{display:inline-flex!important;font-size:10px;padding:6px 5px}.team-overview,.playbook{padding:24px 18px}.team-stats{gap:8px}.team-stats div{padding:13px 5px}.agent{padding:16px 14px;min-height:110px}}
+    @media(max-width:430px){.top-nav{flex-wrap:wrap;justify-content:flex-start;column-gap:5px;row-gap:5px}.status{max-width:100%;margin-left:auto}.team-overview,.playbook{padding:21px 15px}.team-builder-head{flex-direction:column}.team-choice-grid{grid-template-columns:1fr}.team-choice{min-height:82px}.team-stats{gap:4px}.team-stats div{align-items:flex-start;gap:9px;font-size:10px}.team-stats strong{font-size:21px}}
+    .google-user{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#65645b;font:10px "DM Mono",monospace}
+    .google-signout{border:1px solid #d9d2c4;border-radius:4px;background:#fffdf8;color:#65645b;padding:6px 9px;font:10px "DM Mono",monospace;cursor:pointer}
+    .google-signout:hover{border-color:#b54330;color:#9e3f30}
+    @media(max-width:700px){.google-user{display:none}.google-signout{font-size:9px;padding:5px 7px}}
+  </style>
+  <style>
+    body{padding-left:272px;background:#101412;min-height:100vh}
+    .app-sidebar{position:fixed;inset:0 auto 0 0;z-index:30;display:flex;flex-direction:column;width:272px;padding:20px 14px 14px;background:#0d0f0e;border-right:1px solid #ffffff12;color:#e8ebe6}
+    .sidebar-brand{display:flex;align-items:center;gap:11px;padding:2px 6px 21px;color:#f1f3ee;text-decoration:none;font:600 19px "Fraunces",Georgia,serif}
+    .sidebar-brand .mark{width:34px;height:34px;flex:0 0 auto;background:#c1f27a;color:#142017}
+    .sidebar-brand small{display:block;margin-top:3px;color:#879189;font:8px "DM Mono",monospace;letter-spacing:.1em}
+    .sidebar-new-chat{display:flex;align-items:center;gap:11px;width:100%;min-height:43px;padding:0 12px;border:1px solid #3b433e;border-radius:8px;background:#171b18;color:#f2f4ef;text-align:left;font:12px "DM Sans",sans-serif;cursor:pointer}
+    .sidebar-new-chat:hover{background:#202622;border-color:#677568}
+    .sidebar-new-chat span{font-size:20px;line-height:1;color:#c1f27a}
+    .sidebar-nav{display:grid;gap:3px;margin:17px 0 23px}
+    .sidebar-nav a{display:flex;align-items:center;gap:11px;min-height:39px;padding:0 11px;border-radius:7px;color:#b5bdb6;text-decoration:none;font:12px "DM Sans",sans-serif}
+    .sidebar-nav a>span{width:17px;color:#89958b;text-align:center;font-size:15px}
+    .sidebar-nav a:hover,.sidebar-nav a[aria-current="page"]{background:#1b201c;color:#f3f5ef}
+    .sidebar-nav a[aria-current="page"]>span{color:#c1f27a}
+    .sidebar-recent-title{padding:0 10px 8px;color:#8f9991;font:9px "DM Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+    .sidebar-recents{display:grid;align-content:start;gap:2px;overflow:auto;min-height:0}
+    .sidebar-recent{width:100%;overflow:hidden;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:#c7cdc7;text-align:left;text-overflow:ellipsis;white-space:nowrap;font:11px "DM Sans",sans-serif;cursor:pointer}
+    .sidebar-recent:hover{background:#1b201c;color:#f1f3ee}
+    .sidebar-empty{padding:8px 10px;color:#707a72;font:10px/1.6 "DM Sans",sans-serif}
+    .sidebar-profile{display:flex;align-items:center;gap:9px;min-height:48px;margin-top:auto;padding:9px 6px 0;border-top:1px solid #ffffff17;color:#c7cdc7;font:10px "DM Mono",monospace}
+    .sidebar-avatar{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#293329;color:#c1f27a;font:13px "Fraunces",Georgia,serif}
+    #sidebar-account{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .top.wrap{position:sticky;top:0;z-index:15;width:100%;max-width:none;height:62px;min-height:62px;margin:0;padding:0 25px;border-bottom:1px solid #ffffff12;background:#101412}
+    .top>.brand,.top-nav>a,.top-nav>a:first-child{display:none!important}
+    .top-nav{flex:1;justify-content:flex-end;gap:10px;width:auto}
+    .sidebar-toggle{display:inline-grid;place-items:center;width:34px;height:34px;margin-right:auto;border:1px solid #39423b;border-radius:7px;background:#171c19;color:#dce4da;font-size:15px;cursor:pointer}
+    .sidebar-toggle:hover{background:#26322a}
+    .google-user{color:#aab4aa}
+    .google-signout{border-color:#3a453d;background:#19211c;color:#d5ddd4}
+    .google-signout:hover{border-color:#dc7a5e;background:#292421;color:#f0a58e}
+    main.wrap{display:flex;flex-direction:column;align-items:stretch;gap:22px;width:min(860px,calc(100% - 48px));margin:0 auto;padding:clamp(64px,11vh,112px) 0 42px}
+    main[data-view="workspace"]{min-height:calc(100vh - 62px)}
+    main[data-view="workspace"] .hero{max-width:720px;margin:0 auto;padding:0;text-align:center}
+    main[data-view="workspace"] .hero .eyebrow{justify-content:center}
+    main[data-view="workspace"] .hero h1{margin:13px 0;font-size:clamp(38px,5vw,55px);line-height:1.13;letter-spacing:-.04em}
+    main[data-view="workspace"] .hero p{max-width:560px;margin:0 auto;font-size:14px;line-height:1.7}
+    main[data-view="workspace"] .confluence,main[data-view="workspace"] .hero-note,main[data-view="workspace"] #method{display:none}
+    main[data-view="workspace"] .composer{width:100%;margin:0;padding:15px 19px 13px;border:1px solid #3a453d;border-radius:18px;background:#202823;box-shadow:0 18px 50px #0004}
+    main[data-view="workspace"] .composer:focus-within{border-color:#667966;box-shadow:0 18px 50px #0004,0 0 0 3px #c1f27a12}
+    main[data-view="workspace"] .composer-topline{border-color:#39433c}
+    main[data-view="workspace"] .composer-topline a{color:#a8bc9e}
+    main[data-view="workspace"] .brief-label>span:first-child{color:#edf2ea;font-size:16px}
+    main[data-view="workspace"] .composer textarea{min-height:90px;color:#f1f4ef}
+    main[data-view="workspace"] .ideas{margin-bottom:10px}
+    main[data-view="workspace"] .idea{border-color:#39443b;background:#252e27;color:#c1cbc0}
+    main[data-view="workspace"] .idea:hover,main[data-view="workspace"] .idea.active{border-color:#88a47d;background:#303b31;color:#d4efbc}
+    main[data-view="workspace"] .attach-row{color:#9ba69b}
+    main[data-view="workspace"] .attach-button{border-color:#414c43;background:#283129;color:#dbe4d9}
+    main[data-view="workspace"] .attach-button:hover{border-color:#8ba17e;background:#303b31;color:#e4f0dc}
+    main[data-view="workspace"] .advanced,main[data-view="workspace"] .api-help{border-color:#39433c}
+    main[data-view="workspace"] .advanced summary,main[data-view="workspace"] .api-help summary{color:#c1cbc0}
+    main[data-view="workspace"] .settings select,main[data-view="workspace"] .settings input{border-color:#414c43;background:#19211c;color:#edf2ea}
+    main[data-view="workspace"] .controls{border-color:#39433c}
+    main[data-view="workspace"] .run{background:#c1f27a;color:#152019;box-shadow:0 3px 0 #738e52,0 8px 18px #0002}
+    main[data-view="workspace"] .run:hover:not(:disabled){background:#d2ff91}
+    main[data-view="workspace"] .note{color:#9ba69b}
+    main[data-view="workspace"] .note span,main[data-view="workspace"] .note:after{color:#c1f27a}
+    main[data-view="workspace"] .api-help div{color:#acb7ac}
+    main[data-view="workspace"] .api-help a{color:#c1f27a}
+    main[data-view="workspace"] .results{width:100%;margin:12px auto 0}
+    main[data-view="workspace"] .results-head{border-color:#39433c}
+    main[data-view="workspace"] .results h2{color:#f0f3ed}
+    main[data-view="workspace"] .export-actions button{border-color:#414c43;background:#19211c;color:#d4ddd3}
+    main[data-view="workspace"] .final-answer{border-color:#3a453d;border-left-color:#c1f27a;background:#202823}
+    main[data-view="workspace"] .final-label{color:#c1f27a}
+    main[data-view="workspace"] .answer-copy,main[data-view="workspace"] .answer-copy p,main[data-view="workspace"] .answer-copy li{color:#e2e8e0}
+    main[data-view="workspace"] .answer-copy h1,main[data-view="workspace"] .answer-copy h2,main[data-view="workspace"] .answer-copy h3,main[data-view="workspace"] .answer-copy strong{color:#f3f5ef}
+    main[data-view="workspace"] .agent-note,main[data-view="workspace"] .agent-notes{border-color:#3a453d}
+    main[data-view="workspace"] .agent-note summary{color:#c1cbc0}
+    .welcome-notice{margin:0 auto;padding:10px 14px;border:1px solid #536c4d;border-radius:8px;background:#202c20;color:#d9eed1;text-align:center;font:11px "DM Sans",sans-serif}
+    .welcome-notice[hidden]{display:none}
+    .follow-suggestions{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 4px}
+    .follow-suggestions-label{flex:0 0 100%;color:#9ba69b;font:9px "DM Mono",monospace;letter-spacing:.08em}
+    .follow-suggestion{border:1px solid #414c43;border-radius:16px;background:#19211c;color:#dce7d9;padding:6px 10px;text-align:left;font:10px "DM Sans",sans-serif;cursor:pointer}
+    .follow-suggestion:hover{border-color:#8ba17e;background:#283129}
+    body.sidebar-collapsed{padding-left:0}
+    body.sidebar-collapsed .app-sidebar{transform:translateX(-102%)}
+    main:not([data-view="workspace"]) .welcome-notice{display:none}
+    @media(max-width:720px){
+      body{padding-left:0}
+      .app-sidebar{transform:translateX(-102%);transition:transform .2s ease}
+      body.sidebar-open:before{position:fixed;inset:0;z-index:25;background:#0009;content:""}
+      body.sidebar-open .app-sidebar{transform:translateX(0)}
+      body.sidebar-open .top.wrap{z-index:35}
+      .top.wrap{padding:0 14px}
+      .sidebar-toggle{margin-right:auto}
+      main.wrap{width:calc(100% - 30px);padding-top:56px}
+      main[data-view="workspace"] .hero h1{font-size:clamp(34px,8vw,46px)}
+      main[data-view="workspace"] .hero p{font-size:12px}
+      main[data-view="workspace"] .composer{padding:13px 14px}
+    }
+    .welcome-notice:not([hidden]){animation:welcome-arrive .45s ease-out both}
+    @keyframes welcome-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    @media(prefers-reduced-motion:reduce){.app-sidebar{transition:none}.welcome-notice:not([hidden]){animation:none}}
+    :root[data-theme="paper"]{color-scheme:light;--bg:#f4f0e7;--panel:#fffdf8;--line:#d9d2c4;--muted:#77766d;--text:#242821;--lime:#d54d35;--mint:#426c54}
+    :root[data-theme="paper"] body{background-color:#f4f0e7;background-image:radial-gradient(#77705b18 .65px,transparent .65px);background-size:7px 7px;color:#242821}
+    :root[data-theme="paper"] .top.wrap{border-color:#d9d2c4;background:rgba(244,240,231,.94)}
+    :root[data-theme="paper"] .sidebar-toggle{border-color:#d9d2c4;background:#fffdf8;color:#393c35}
+    :root[data-theme="paper"] .sidebar-toggle:hover{background:#f1e9dd}
+    :root[data-theme="paper"] .app-sidebar{border-color:#d9d2c4;background:#fffaf2;color:#292d26}
+    :root[data-theme="paper"] .sidebar-brand{color:#292d26}
+    :root[data-theme="paper"] .sidebar-brand .mark{background:#b54330;color:#fff}
+    :root[data-theme="paper"] .sidebar-brand small,:root[data-theme="paper"] .sidebar-recent-title{color:#858176}
+    :root[data-theme="paper"] .sidebar-new-chat{border-color:#ded6c9;background:#fffdf8;color:#34372f}
+    :root[data-theme="paper"] .sidebar-new-chat:hover,:root[data-theme="paper"] .sidebar-nav a:hover,:root[data-theme="paper"] .sidebar-nav a[aria-current="page"]{border-color:#d9c8b7;background:#f2ebe0;color:#292d26}
+    :root[data-theme="paper"] .sidebar-new-chat span,:root[data-theme="paper"] .sidebar-nav a[aria-current="page"]>span{color:#b54330}
+    :root[data-theme="paper"] .sidebar-nav a{color:#62635c}
+    :root[data-theme="paper"] .sidebar-nav a>span{color:#88877d}
+    :root[data-theme="paper"] .sidebar-recent{color:#50534b}
+    :root[data-theme="paper"] .sidebar-recent:hover{background:#f2ebe0;color:#292d26}
+    :root[data-theme="paper"] .sidebar-empty{color:#858176}
+    :root[data-theme="paper"] .sidebar-profile{border-color:#ded7ca;color:#55574f}
+    :root[data-theme="paper"] .sidebar-avatar{background:#f1e6db;color:#a44231}
+    :root[data-theme="paper"] .google-user{color:#55574f}
+    :root[data-theme="paper"] .google-signout{border-color:#d9d2c4;background:#fffdf8;color:#55574f}
+    :root[data-theme="paper"] .google-signout:hover{border-color:#b54330;background:#f7ebe4;color:#9e3f30}
+    :root[data-theme="paper"] .theme-picker{color:#77766d}
+    :root[data-theme="paper"] .theme-picker select{border-color:#d9d2c4;background:#fffdf8;color:#393c35}
+    :root[data-theme="paper"] .status{color:#5d665d}
+    :root[data-theme="paper"] .status[data-state="ready"]{background:#e8f1e7;border-color:#cfdfcc;color:#3e6444}
+    :root[data-theme="paper"] .status[data-state="sample"]{background:#f5eee0;border-color:#e6d9bd;color:#80653a}
+    :root[data-theme="paper"] .status[data-state="offline"]{background:#f7e9e5;border-color:#e8cdc4;color:#974435}
+    :root[data-theme="paper"] .status[data-state="checking"]{background:#eeeadf;border-color:#e0d8c9;color:#69685f}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer{border-color:#d9d2c4;background:#fffdf8;box-shadow:0 14px 35px #3a2b160d}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer:focus-within{border-color:#c28d78;box-shadow:0 16px 40px #3a2b1612,0 0 0 3px #b543300c}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer-topline{border-color:#e6dfd4}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer-topline a{color:#a44231}
+    :root[data-theme="paper"] main[data-view="workspace"] .brief-label>span:first-child{color:#292d26}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer textarea{color:#242821}
+    :root[data-theme="paper"] main[data-view="workspace"] .composer textarea::placeholder{color:#9a988f}
+    :root[data-theme="paper"] main[data-view="workspace"] .idea{border-color:#ded6c9;background:#faf7f0;color:#6e6c63}
+    :root[data-theme="paper"] main[data-view="workspace"] .idea:hover,:root[data-theme="paper"] main[data-view="workspace"] .idea.active{border-color:#b54330;background:#f7ebe4;color:#9e3f30}
+    :root[data-theme="paper"] main[data-view="workspace"] .attach-row{color:#858176}
+    :root[data-theme="paper"] main[data-view="workspace"] .attach-button{border-color:#ded6c9;background:#faf7f0;color:#55574f}
+    :root[data-theme="paper"] main[data-view="workspace"] .attach-button:hover{border-color:#b54330;background:#f4e9dd;color:#9e3f30}
+    :root[data-theme="paper"] main[data-view="workspace"] .advanced,:root[data-theme="paper"] main[data-view="workspace"] .api-help{border-color:#e7e0d6}
+    :root[data-theme="paper"] main[data-view="workspace"] .advanced summary,:root[data-theme="paper"] main[data-view="workspace"] .api-help summary{color:#575a51}
+    :root[data-theme="paper"] main[data-view="workspace"] .settings select,:root[data-theme="paper"] main[data-view="workspace"] .settings input{border-color:#ded8cc;background:#fbf8f1;color:#30342c}
+    :root[data-theme="paper"] main[data-view="workspace"] .controls{border-color:#e3ded4}
+    :root[data-theme="paper"] main[data-view="workspace"] .run{background:#b54330;color:#fff;box-shadow:0 3px 0 #762d22,0 8px 18px #a83e2e20}
+    :root[data-theme="paper"] main[data-view="workspace"] .run:hover:not(:disabled){background:#953a2c}
+    :root[data-theme="paper"] main[data-view="workspace"] .note{color:#858176}
+    :root[data-theme="paper"] main[data-view="workspace"] .note span,:root[data-theme="paper"] main[data-view="workspace"] .note:after{color:#a44231}
+    :root[data-theme="paper"] main[data-view="workspace"] .api-help div{color:#6f6d63}
+    :root[data-theme="paper"] main[data-view="workspace"] .api-help code{background:#f4eee3;color:#9e3f30}
+    :root[data-theme="paper"] main[data-view="workspace"] .api-help a{color:#a44231}
+    :root[data-theme="paper"] main[data-view="workspace"] .results-head{border-color:#d9d2c4}
+    :root[data-theme="paper"] main[data-view="workspace"] .results h2{color:#242821}
+    :root[data-theme="paper"] main[data-view="workspace"] .export-actions button{border-color:#d9d2c4;background:#fffdf8;color:#67665e}
+    :root[data-theme="paper"] main[data-view="workspace"] .final-answer{border-color:#d9d2c4;border-left-color:#b54330;background:#fffdf8}
+    :root[data-theme="paper"] main[data-view="workspace"] .final-label{color:#a44231}
+    :root[data-theme="paper"] main[data-view="workspace"] .answer-copy,:root[data-theme="paper"] main[data-view="workspace"] .answer-copy p,:root[data-theme="paper"] main[data-view="workspace"] .answer-copy li{color:#34372f}
+    :root[data-theme="paper"] main[data-view="workspace"] .answer-copy h1,:root[data-theme="paper"] main[data-view="workspace"] .answer-copy h2,:root[data-theme="paper"] main[data-view="workspace"] .answer-copy h3,:root[data-theme="paper"] main[data-view="workspace"] .answer-copy strong{color:#252a23}
+    :root[data-theme="paper"] main[data-view="workspace"] .answer-copy code{background:#f1ece2;color:#34372f}
+    :root[data-theme="paper"] main[data-view="workspace"] .agent-note,:root[data-theme="paper"] main[data-view="workspace"] .agent-notes,:root[data-theme="paper"] main[data-view="workspace"] .agent-note summary{border-color:#d9d2c4;color:#65655d}
+    :root[data-theme="paper"] main[data-view="workspace"] .welcome-notice{border-color:#cfdfcc;background:#e8f1e7;color:#3e6444}
+    :root[data-theme="paper"] main[data-view="workspace"] .follow-suggestions-label{color:#77766d}
+    :root[data-theme="paper"] main[data-view="workspace"] .follow-suggestion{border-color:#ded6c9;background:#fffdf8;color:#50534b}
+    :root[data-theme="paper"] main[data-view="workspace"] .follow-suggestion:hover{border-color:#b54330;background:#f7ebe4;color:#9e3f30}
+    .export-actions #download-pdf{border-color:#b54330;background:#b54330;color:#fff}
+    .export-actions #download-pdf:hover:not(:disabled){background:#953a2c;color:#fff}
+  </style>
 </head>
 <body>
-  <header class="top wrap"><div class="brand"><div class="mark">C</div> Converge <span class="brand-sub">/ MULTI-AGENT RESEARCH STUDIO</span></div><nav class="top-nav"><a href="#method">The method</a><label class="theme-picker"><span>THEME</span><select id="theme-picker" aria-label="Choose a color theme"><option value="cinematic">Cinematic</option><option value="paper">Paper</option><option value="midnight">Midnight</option></select></label><span class="status" id="server-status" data-state="checking" role="status" aria-live="polite"><span class="dot"></span> CHECKING WORKSPACE</span></nav></header>
-  <main class="wrap">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="Converge workspace">
+    <a class="sidebar-brand" href="#workspace" data-page-view="workspace"><span class="mark">C</span><span>Converge<small>YOUR MULTI-AGENT WORKSPACE</small></span></a>
+    <button class="sidebar-new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
+    <nav class="sidebar-nav" aria-label="Workspace tools">
+      <a href="#workspace" data-page-view="workspace" aria-current="page"><span>◈</span> Studio</a>
+      <a href="#history" data-page-view="activity"><span>◷</span> Activity</a>
+      <a href="#playbook" data-page-view="playbook"><span>▤</span> Prompt library</a>
+      <a href="#method" data-page-view="team"><span>✳</span> Agent team</a>
+    </nav>
+    <div class="sidebar-recent-title">Recent chats</div>
+    <div class="sidebar-recents" id="sidebar-recents"><span class="sidebar-empty">Your chats stay in this browser.</span></div>
+    <div class="sidebar-profile"><span class="sidebar-avatar">C</span><span id="sidebar-account">Google account</span></div>
+  </aside>
+  <header class="top wrap"><button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Toggle sidebar" aria-expanded="true">☰</button><div class="brand"><div class="mark">C</div> Converge <span class="brand-sub">/ MULTI-AGENT RESEARCH STUDIO</span></div><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace" data-page-view="workspace" aria-current="page">Studio</a><a href="#history" data-page-view="activity">Activity <span class="history-count" id="history-count">0</span></a><a href="#playbook" data-page-view="playbook">Prompt library</a><a href="#method" data-page-view="team">Team</a><label class="theme-picker"><span>THEME</span><select id="theme-picker" aria-label="Choose a color theme"><option value="paper">Paper</option><option value="midnight">Midnight</option></select></label><span class="google-user" id="google-user"></span><button class="google-signout" id="google-signout" type="button">Sign out</button><span class="status" id="server-status" data-state="checking" role="status" aria-live="polite"><span class="dot"></span> CHECKING WORKSPACE</span></nav></header>
+  <main class="wrap" id="workspace" data-view="workspace">
+    <div class="welcome-notice" id="welcome-notice" role="status" aria-live="polite" hidden></div>
     <div class="particles" aria-hidden="true"><span class="particle"></span><span class="particle"></span><span class="particle"></span><span class="particle"></span><span class="particle"></span></div>
-    <section class="hero"><div class="eyebrow"><span class="eyebrow-mark"></span> MULTI-AGENT RESEARCH STUDIO <span>·&nbsp; 4 SPECIALISTS</span></div><h1>One question.<br><span>A clearer way forward.</span></h1><p>Bring a challenge, a document or a half-formed idea. Four specialist agents work through it and shape a useful answer you can act on.</p><div class="confluence" aria-label="Four specialist agents combine their work into one answer"><svg viewBox="0 0 440 94" role="img" aria-hidden="true"></svg><div class="ai-scene"><div class="orbit"></div><div class="orbit second"></div><div class="agent-node node-plan"><span><i>1</i>PLAN</span></div><div class="agent-node node-research"><span><i>2</i>RESEARCH</span></div><div class="agent-node node-review"><span><i>3</i>REVIEW</span></div><div class="agent-node node-edit"><span><i>4</i>EDIT</span></div><div class="ai-core"><span class="ai-core-mark">C</span></div></div><div class="flow-labels"><span>PLAN</span><span>RESEARCH</span><span>REVIEW</span><span>EDIT</span><b>ONE CLEAR ANSWER</b></div></div><div class="hero-note"><span class="hero-note-mark">C</span><span><b>Made for thoughtful work</b><br>From first question to considered response.</span></div></section>
+    <section class="hero"><div class="eyebrow"><span class="eyebrow-mark"></span> YOUR AI WORKSPACE <span>·&nbsp; 4 SPECIALISTS, ONE CLEAR ANSWER</span></div><h1>Hey, <span id="greeting-name">there</span>.<br><span>Ready to dive in?</span></h1><p>Ask a question, explore a decision, or add a document. Converge brings specialist perspectives together into one useful answer.</p><div class="confluence" aria-label="Four specialist agents combine their work into one answer"><svg viewBox="0 0 440 94" role="img" aria-hidden="true"></svg><div class="ai-scene"><div class="orbit"></div><div class="orbit second"></div><div class="agent-node node-plan"><span><i>1</i>PLAN</span></div><div class="agent-node node-research"><span><i>2</i>RESEARCH</span></div><div class="agent-node node-review"><span><i>3</i>REVIEW</span></div><div class="agent-node node-edit"><span><i>4</i>EDIT</span></div><div class="ai-core"><span class="ai-core-mark">C</span></div></div><div class="flow-labels"><span>PLAN</span><span>RESEARCH</span><span>REVIEW</span><span>EDIT</span><b>ONE CLEAR ANSWER</b></div></div><div class="hero-note"><span class="hero-note-mark">C</span><span><b>Made for thoughtful work</b><br>From first question to considered response.</span></div></section>
     <form id="task-form" class="composer">
-      <div class="composer-topline"><span>THE WORKTABLE</span><span>01&nbsp; / &nbsp;START HERE</span></div>
+      <div class="composer-topline"><span>THE WORKTABLE</span><a href="#history" data-page-view="activity">OPEN RECENT RUNS ↓</a></div>
       <label class="brief-label" for="task"><span>What are we working on?</span><span class="char-count"><span id="char-count">0</span> / 2000</span></label>
-      <div class="ideas" aria-label="Try a prompt"><button class="idea" type="button" aria-pressed="false" data-prompt="Plan a launch for a small sustainable clothing brand with a limited budget.">Brand launch</button><button class="idea" type="button" aria-pressed="false" data-prompt="Compare three ways a student can learn web development in 90 days.">Learning plan</button><button class="idea" type="button" aria-pressed="false" data-prompt="Help me evaluate an idea for a local community service business.">Idea review</button><button class="idea" type="button" aria-pressed="false" data-prompt="Create a practical weekly plan to improve my focus and reduce distractions.">Weekly reset</button></div>
+      <div class="ideas" aria-label="Try a prompt"><button class="idea" type="button" aria-pressed="false" data-prompt="Plan a launch for a small sustainable clothing brand with a limited budget.">Brand launch</button><button class="idea" type="button" aria-pressed="false" data-prompt="Compare three ways a student can learn web development in 90 days.">Learning plan</button><button class="idea" type="button" aria-pressed="false" data-prompt="Help me evaluate an idea for a local community service business.">Idea review</button><button class="idea" type="button" aria-pressed="false" data-prompt="Create a practical weekly plan to improve my focus and reduce distractions.">Weekly reset</button><button class="idea" type="button" aria-pressed="false" data-prompt="Create a 30-day project roadmap with weekly milestones, risks, and a definition of done.">Project roadmap</button><button class="idea" type="button" aria-pressed="false" data-prompt="Compare these options using cost, effort, risk, and long-term impact. End with a clear recommendation.">Decision matrix</button><button class="idea" type="button" aria-pressed="false" data-prompt="Review this plan for gaps, assumptions, risks, and practical improvements.">Critical review</button><button class="idea" type="button" aria-pressed="false" data-prompt="Turn this goal into a step-by-step plan with realistic time estimates and checkpoints.">Action plan</button></div>
       <textarea id="task" maxlength="2000" placeholder="Ask a question, share a decision you’re weighing, or describe a problem…"></textarea>
-      <div class="attach-row"><label class="attach-button">＋ Add photo<input id="photo-files" type="file" accept="image/*" capture="environment" multiple></label><label class="attach-button">＋ Add PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label><span>Up to 3 photos + 1 PDF · sent to model for this answer</span></div><div id="file-chips" class="file-chips" aria-label="Selected attachments" aria-live="polite"></div>
+      <div class="attach-row"><label class="attach-button">＋ Add photo<input id="photo-files" type="file" accept="image/*" capture="environment" multiple></label><label class="attach-button">＋ Add PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label><button class="attach-button" id="drive-pdf" type="button" hidden>＋ From Google Drive</button><span>Up to 3 photos + 1 PDF · sent to configured AI provider</span></div><div id="file-chips" class="file-chips" aria-label="Selected attachments" aria-live="polite"></div>
       <details class="advanced"><summary>SHAPE THE RESPONSE <span>LANGUAGE · DETAIL · FORMAT</span></summary><div class="settings">
         <div class="setting"><label for="language">LANGUAGE</label><select id="language"><option>English</option><option>Hindi</option><option>Hinglish</option><option>Spanish</option><option>French</option><option>German</option></select></div>
         <div class="setting"><label for="detail">LEVEL OF DETAIL</label><select id="detail"><option>Quick read</option><option>Balanced</option><option>In depth</option></select></div>
         <div class="setting"><label for="format">FINAL FORMAT</label><select id="format"><option>Structured notes</option><option>Action plan</option><option>Decision brief</option><option>Step by step</option><option>Pros and cons</option></select></div>
         <div class="setting"><label for="speed">WORKFLOW</label><select id="speed"><option>Fast answer</option><option>Quick</option><option>Full team</option></select></div><small class="setting-help">Fast answer uses one model call. Quick runs planner + researcher together, then editor. Full team adds a reviewer.</small>
         <div class="setting setting-wide"><label for="focus">ANYTHING TO KEEP IN MIND? · OPTIONAL</label><input id="focus" maxlength="300" placeholder="Audience, budget, constraints, tone…"></div>
-        <div class="setting setting-wide"><label for="access-key">WORKSPACE PASSPHRASE · IF SET BY HOST</label><input id="access-key" type="password" autocomplete="current-password" placeholder="Only needed for a protected live deployment"></div>
       </div></details>
-      <div class="controls"><label class="mode"><input id="demo" type="checkbox"><span><strong>Sample response</strong> · turn on to preview</span></label><button class="run" id="run" type="submit">Build my answer&nbsp; →</button></div><div class="note">Your brief and attachments are sent to your configured model for this response.</div>
-      <details class="api-help"><summary>Set up live answers <span>ABOUT 1 MIN</span></summary><div><p><b>1.</b> Create an API key with OpenAI, OpenRouter, or Google AI Studio. ChatGPT Plus does not include standard API usage.</p><p><b>2.</b> Keep the key in the project’s <code>.env</code> as <code>OPENAI_API_KEY=your_key</code>. Set the matching provider base URL and model from the project examples.</p><p><b>3.</b> Restart the local server or redeploy Render, then submit with Sample response off.</p><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI keys ↗</a> · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">OpenRouter keys ↗</a> · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini keys ↗</a></div></details>
+      <div class="controls"><label class="mode"><input id="demo" type="checkbox"><span><strong>Sample response</strong> · turn on to preview</span></label><button class="run" id="run" type="submit">Build my answer&nbsp; →</button></div><div class="note">Sign in with Google or email to use the workspace. Selected files are sent to the configured AI provider; API usage may be billed to the site owner. <span>Shortcut: Ctrl/⌘ + Enter</span></div>
+      <details class="api-help"><summary>About Google and model access <span>READ BEFORE UPLOAD</span></summary><div><p>Sign in with your Google account or verify an email address with a one-time code. Drive access is limited to PDFs you choose in the picker. The selected file and your prompt are sent to the configured AI provider; the site owner’s API quota and billing apply.</p><p>Keys stay on the server and are never requested from visitors. Sign out from the top bar to return to the sign-in page.</p><a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">Gemini API pricing ↗</a></div></details>
     </form>
-    <section class="agents" id="method" aria-label="How Converge works"><article class="agent"><div class="agent-head"><span class="num">1</span> Planner</div><p>Frames the question and maps a useful route.</p></article><article class="agent"><div class="agent-head"><span class="num">2</span> Researcher</div><p>Develops the analysis and reads your files.</p></article><article class="agent"><div class="agent-head"><span class="num">3</span> Reviewer</div><p>Finds gaps, weak assumptions and trade-offs.</p></article><article class="agent"><div class="agent-head"><span class="num">4</span> Editor</div><p>Turns the team’s work into a clear answer.</p></article></section>
-    <section class="results"><div class="results-head"><h2>Your answer</h2><span id="run-state" role="status" aria-live="polite">Ready when you are</span><div class="export-actions"><button type="button" id="copy" disabled>Copy answer</button><button type="button" id="download" disabled>Export notes</button></div></div><div class="output-tabs" id="output-tabs" role="tablist" aria-label="Answer views" hidden><button type="button" role="tab" aria-selected="true" data-view="answer" class="active">The answer</button><button type="button" role="tab" aria-selected="false" data-view="team">Team notes</button></div><div id="outputs" class="empty"><div class="empty-state"><span class="empty-icon" aria-hidden="true">✦</span><div><strong>Your next clear answer starts here.</strong><p>Share a question or decision and your team’s answer will appear here.</p></div><span class="empty-hint">READY FOR A BRIEF</span></div></div></section>
-    <div class="footer"><span>CONVERGE&nbsp; / &nbsp;A multi-agent research studio</span><span>Four perspectives. One clearer direction.</span></div>
+    <section class="team-overview" id="team-overview" hidden><div class="eyebrow">THE CONVERGE METHOD · FOUR SPECIALISTS</div><h2>A deliberate handoff, from first thought to final answer.</h2><p>Choose which specialists should shape your next answer. Your selection is saved in this browser and applied to new runs.</p><div class="team-stats"><div><strong>01</strong><span>Frame the problem</span></div><div><strong>02</strong><span>Develop the analysis</span></div><div><strong>03</strong><span>Challenge assumptions</span></div><div><strong>04</strong><span>Synthesize a clear answer</span></div></div><section class="team-builder" aria-labelledby="team-builder-title"><div class="team-builder-head"><div><h3 id="team-builder-title">Build your team</h3><p>Switch specialists on or off. The Editor stays on to write your final answer.</p></div><button id="reset-team" type="button">Reset defaults</button></div><div class="team-choice-grid"><label class="team-choice"><input type="checkbox" data-team-role="Planner" checked><span><strong>Planner</strong><small>Sets goals, constraints, and success criteria.</small></span></label><label class="team-choice"><input type="checkbox" data-team-role="Researcher" checked><span><strong>Researcher</strong><small>Analyzes the brief and provided files.</small></span></label><label class="team-choice"><input type="checkbox" data-team-role="Reviewer" checked><span><strong>Reviewer</strong><small>Challenges assumptions and finds gaps.</small></span></label><div class="team-choice team-required"><span class="team-required-mark">ALWAYS ON</span><span><strong>Editor</strong><small>Combines the team's work into your answer.</small></span></div></div><p class="team-workflow">Fast answer runs only the Editor. Quick uses selected Planner/Researcher roles. Full team adds the selected Reviewer.</p><p id="team-summary" class="team-summary" role="status" aria-live="polite"></p><p id="team-notice" class="team-notice" role="status" aria-live="polite"></p></section></section>
+    <section class="agents" id="method" aria-label="How Converge works"><article class="agent"><div class="agent-head"><span class="num">1</span> Planner</div><p>Frames the task, goals, constraints, and criteria for success.</p></article><article class="agent"><div class="agent-head"><span class="num">2</span> Researcher</div><p>Builds evidence-aware analysis and reads provided files.</p></article><article class="agent"><div class="agent-head"><span class="num">3</span> Reviewer</div><p>Challenges weak assumptions, gaps, and unsupported claims.</p></article><article class="agent"><div class="agent-head"><span class="num">4</span> Editor</div><p>Turns the team’s work into a useful, polished deliverable.</p></article></section>
+    <section class="history" id="history" aria-labelledby="history-title"><div class="history-head"><div><div class="eyebrow">YOUR PRIVATE WORKSPACE</div><h2 id="history-title">Activity</h2><p>Last six prompts and answers saved in this browser · clear anytime.</p></div><button id="clear-history" type="button" disabled>Clear history</button></div><div class="history-stats" id="history-stats"></div><div class="history-list" id="history-list"><div class="history-empty">Your completed work will appear here.</div></div><p class="history-notice" id="history-notice" role="status" aria-live="polite"></p></section>
+    <section class="playbook" id="playbook" aria-labelledby="playbook-title" hidden><div class="playbook-head"><div><div class="eyebrow">PROMPT ENGINEERING · START WITH A FRAMEWORK</div><h2 id="playbook-title">Prompt library</h2><p>Search a starter, load it into the Studio, then shape it for your task.</p></div><label class="template-search"><span>SEARCH PROMPTS</span><input id="template-search" type="search" placeholder="Try “plan”, “review”, or “decision”…"></label></div><div class="template-grid" id="template-grid"></div><p class="template-empty" id="template-empty" hidden>No templates match that search. Try another word.</p></section>
+    <section class="results"><div class="results-head"><h2>Your answer</h2><span id="run-state" role="status" aria-live="polite">Ready when you are</span><div class="export-actions"><button type="button" id="copy" disabled>Copy answer</button><button type="button" id="download-pdf" disabled>Download PDF</button><button type="button" id="download" disabled>Export notes</button></div></div><div class="output-tabs" id="output-tabs" role="tablist" aria-label="Answer views" hidden><button type="button" role="tab" aria-selected="true" data-view="answer" class="active">The answer</button><button type="button" role="tab" aria-selected="false" data-view="team">Team notes</button></div><div id="outputs" class="empty"><div class="empty-state"><span class="empty-icon" aria-hidden="true">✦</span><div><strong>Your next clear answer starts here.</strong><p>Share a question or decision and your team’s answer will appear here.</p></div><span class="empty-hint">READY FOR A BRIEF</span></div></div></section>
+    <div class="footer"><span>CONVERGE&nbsp; / &nbsp;A multi-agent research studio</span><span>Four perspectives. One clearer direction. · <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></span></div>
   </main>
+  <script id="google-picker-script" src="https://apis.google.com/js/api.js" async defer></script>
   <script>
     // Capture at the document edge so the workroom can include local files in its API call.
     (()=>{
       const form=document.querySelector('#task-form');if(!form)return;
-      const field=document.querySelector('#task'),button=document.querySelector('#run'),out=document.querySelector('#outputs'),state=document.querySelector('#run-state'),copy=document.querySelector('#copy'),save=document.querySelector('#download'),chips=document.querySelector('#file-chips');let files=[],report='';
+      const field=document.querySelector('#task'),button=document.querySelector('#run'),out=document.querySelector('#outputs'),state=document.querySelector('#run-state'),copy=document.querySelector('#copy'),save=document.querySelector('#download'),pdfDownload=document.querySelector('#download-pdf'),chips=document.querySelector('#file-chips'),driveButton=document.querySelector('#drive-pdf'),googleUser=document.querySelector('#google-user'),sidebarAccount=document.querySelector('#sidebar-account'),signOut=document.querySelector('#google-signout'),welcomeNotice=document.querySelector('#welcome-notice'),greetingName=document.querySelector('#greeting-name');let files=[],report='',pdfReport=null,drivePickerConfig=null,pickerApiPromise=null;
+      fetch('/api/session',{cache:'no-store'}).then(async response=>{if(response.status===401){window.location.replace('/');return}if(!response.ok)throw new Error('Could not load account details.');const session=await response.json(),displayName=session.user.name||session.user.email,firstName=displayName.trim().split(/\s+/)[0];googleUser.textContent=displayName;googleUser.title=session.user.email;sidebarAccount.textContent=displayName;sidebarAccount.title=session.user.email;greetingName.textContent=firstName;loadHistoryForAccount(session.user.email);drivePickerConfig=session.drive_picker;driveButton.hidden=!drivePickerConfig.ready;const notices={sent:'Welcome to Converge. A welcome email has been sent to your inbox.',not_configured:'Welcome to Converge. Email is not configured yet, but your workspace is ready.',failed:'Welcome to Converge. Email could not be sent right now; your workspace is ready.'};if(notices[session.user.welcome_status]){welcomeNotice.textContent=notices[session.user.welcome_status];welcomeNotice.hidden=false}}).catch(error=>{const localFile=location.protocol==='file:',detail=localFile?'Open Converge at http://localhost:8000 after starting the web server. Opening index.html directly cannot sign in or make API requests.':error.message;setServerStatus(localFile?'OPEN THROUGH CONVERGE SERVER':'ACCOUNT CHECK FAILED','offline',detail);if(localFile){welcomeNotice.textContent=detail;welcomeNotice.hidden=false}});
+      signOut.addEventListener('click',async()=>{signOut.disabled=true;try{const response=await fetch('/auth/logout',{method:'POST'});if(!response.ok)throw new Error('The server could not end this session. Check your connection and try again.');window.location.replace('/')}catch(error){signOut.disabled=false;setServerStatus('SIGN-OUT FAILED','offline',error.message)}});
       const readData=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read that file.'));reader.readAsDataURL(file)});
-      const setServerStatus=(text,status)=>{const node=document.querySelector('#server-status');node.dataset.state=status;node.innerHTML='<span class="dot"></span> '+text};
-      fetch('/health').then(response=>response.json()).then(info=>setServerStatus(info.model_configured?'LIVE MODEL READY':'SAMPLE ONLY · ADD API KEY',info.model_configured?'ready':'sample')).catch(()=>setServerStatus('SERVER NOT CONNECTED','offline'));
+      const setServerStatus=(text,status,detail='')=>{const node=document.querySelector('#server-status');node.dataset.state=status;const dot=document.createElement('span');dot.className='dot';node.replaceChildren(dot,document.createTextNode(' '+text));node.title=detail||text};
+      const main=document.querySelector('main'),playbook=document.querySelector('#playbook'),historySection=document.querySelector('#history'),teamOverview=document.querySelector('#team-overview'),agentsSection=document.querySelector('#method');
+      const teamKey='converge-team-v1',teamInputs=[...document.querySelectorAll('[data-team-role]')],teamSummary=document.querySelector('#team-summary'),teamNotice=document.querySelector('#team-notice'),getSelectedTeam=()=>[...teamInputs.filter(input=>input.checked).map(input=>input.dataset.teamRole),'Editor'];
+      const renderTeamSelection=()=>{const selected=teamInputs.filter(input=>input.checked).map(input=>input.dataset.teamRole);teamSummary.textContent=selected.length?selected.join(' · ')+' + Editor selected.':'Editor only selected; Quick and Full team will use one specialist.';try{localStorage.setItem(teamKey,JSON.stringify(selected));teamNotice.textContent=''}catch{teamNotice.textContent='This selection works for now, but this browser could not save it for next time.'}};
+      try{const savedTeam=JSON.parse(localStorage.getItem(teamKey)||'null');if(Array.isArray(savedTeam)){const validRoles=savedTeam.filter(role=>typeof role==='string');teamInputs.forEach(input=>{input.checked=validRoles.includes(input.dataset.teamRole)})}}catch{teamNotice.textContent='Could not read saved team settings; using the default team.'}
+      teamInputs.forEach(input=>input.addEventListener('change',renderTeamSelection));document.querySelector('#reset-team').addEventListener('click',()=>{teamInputs.forEach(input=>{input.checked=true});renderTeamSelection()});renderTeamSelection();
+      const pageParts={workspace:[document.querySelector('.hero'),form,agentsSection,document.querySelector('.results')],activity:[historySection],playbook:[playbook],team:[teamOverview,agentsSection]};
+      const pageHash={workspace:'#workspace',activity:'#history',playbook:'#playbook',team:'#method'};
+      const setPageView=(view,replace=false,scroll=true)=>{if(!pageParts[view])view='workspace';for(const section of [document.querySelector('.hero'),form,teamOverview,agentsSection,historySection,playbook,document.querySelector('.results')])section.hidden=!pageParts[view].includes(section);main.dataset.view=view;document.querySelectorAll('[data-page-view]').forEach(link=>{if(link.dataset.pageView===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});if(location.hash!==pageHash[view])window.history[replace?'replaceState':'pushState']({},'',pageHash[view]);if(scroll)window.scrollTo({top:0,behavior:'auto'})};
+      const viewForHash={'#workspace':'workspace','#history':'activity','#playbook':'playbook','#method':'team'};
+      setPageView(viewForHash[location.hash]||'workspace',true,false);
+      document.querySelectorAll('[data-page-view]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();setPageView(link.dataset.pageView)}));
+      window.addEventListener('popstate',()=>setPageView(viewForHash[location.hash]||'workspace',true,false));
+      let historyKey='converge-recent-runs-v1';const historyList=document.querySelector('#history-list'),sidebarRecents=document.querySelector('#sidebar-recents'),historyCount=document.querySelector('#history-count'),historyStats=document.querySelector('#history-stats'),clearHistory=document.querySelector('#clear-history'),historyNotice=document.querySelector('#history-notice');let historyEntries=[];
+      const loadHistoryEntry=entry=>{setPageView('workspace');field.value=entry.task;document.querySelector('#char-count').textContent=field.value.length;out.className='result-stack';const final=document.createElement('article'),label=document.createElement('div'),body=document.createElement('div');final.className='final-answer';label.className='final-label';label.textContent='SAVED ANSWER · THIS BROWSER';body.className='answer-copy';body.innerHTML=markdownHTML(entry.answer);final.append(label,body);out.replaceChildren(final);document.querySelector('#output-tabs').hidden=true;report='# Converge notes\\n\\n## Brief\\n'+entry.task+'\\n\\n## Answer\\n\\n'+entry.answer;pdfReport={task:entry.task,answer:entry.answer};copy.disabled=save.disabled=pdfDownload.disabled=false;state.textContent='Loaded from this browser';document.querySelector('.results').scrollIntoView({behavior:'smooth',block:'start'})};
+      const renderHistory=()=>{historyList.replaceChildren();sidebarRecents.replaceChildren();historyCount.textContent=String(historyEntries.length);clearHistory.disabled=historyEntries.length===0;historyStats.replaceChildren();[[''+historyEntries.length,'SAVED RUNS'],[''+historyEntries.filter(entry=>entry.mode!=='demo').length,'MODEL RUNS'],[''+historyEntries.filter(entry=>entry.mode==='demo').length,'SAMPLE RUNS']].forEach(([value,label])=>{const stat=document.createElement('div'),count=document.createElement('strong'),caption=document.createElement('span');stat.className='history-stat';count.textContent=value;caption.textContent=label;stat.append(count,caption);historyStats.append(stat)});if(!historyEntries.length){const empty=document.createElement('div');empty.className='history-empty';empty.textContent='Your completed work will appear here.';historyList.append(empty);const sidebarEmpty=document.createElement('span');sidebarEmpty.className='sidebar-empty';sidebarEmpty.textContent='Your chats stay in this browser.';sidebarRecents.append(sidebarEmpty);return}for(const entry of historyEntries){const card=document.createElement('button'),title=document.createElement('strong'),meta=document.createElement('span'),preview=document.createElement('p'),recent=document.createElement('button');card.type='button';card.className='history-item';title.textContent=entry.task;meta.textContent=new Date(entry.created_at).toLocaleString()+' · '+(entry.mode==='demo'?'Sample':'Model');preview.textContent=entry.answer.slice(0,180);card.append(title,meta,preview);card.addEventListener('click',()=>loadHistoryEntry(entry));historyList.append(card);recent.type='button';recent.className='sidebar-recent';recent.textContent=entry.task;recent.title=entry.task;recent.addEventListener('click',()=>{loadHistoryEntry(entry);document.body.classList.remove('sidebar-open')});sidebarRecents.append(recent)}};
+      const loadHistoryForAccount=email=>{historyKey='converge-recent-runs-v1:'+email.trim().toLowerCase();try{const saved=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(saved))historyEntries=saved.filter(entry=>entry&&typeof entry.task==='string'&&typeof entry.answer==='string'&&typeof entry.created_at==='string').slice(0,6)}catch{historyNotice.textContent='Could not read saved history for this account.'}renderHistory()};
+      renderHistory();
+      const templateGrid=document.querySelector('#template-grid'),templateSearch=document.querySelector('#template-search'),templateEmpty=document.querySelector('#template-empty'),templateCategories=['BUSINESS','LEARNING','IDEATION','PERSONAL','PLANNING','DECISIONS','REVIEW','EXECUTION'];
+      const templates=[...document.querySelectorAll('.idea')].map((button,index)=>({title:button.textContent.trim(),prompt:button.dataset.prompt,category:templateCategories[index]||'GENERAL'}));
+      const renderTemplates=()=>{const query=templateSearch.value.trim().toLowerCase(),matches=templates.filter(template=>(template.title+' '+template.prompt+' '+template.category).toLowerCase().includes(query));templateGrid.replaceChildren();templateEmpty.hidden=matches.length>0;matches.forEach(template=>{const card=document.createElement('article'),category=document.createElement('span'),title=document.createElement('h3'),prompt=document.createElement('p'),use=document.createElement('button');card.className='template-card';category.textContent=template.category;title.textContent=template.title;prompt.textContent=template.prompt;use.type='button';use.textContent='Use this framework →';use.addEventListener('click',()=>{field.value=template.prompt;field.dispatchEvent(new Event('input'));setPageView('workspace');field.focus()});card.append(category,title,prompt,use);templateGrid.append(card)})};
+      templateSearch.addEventListener('input',renderTemplates);renderTemplates();
+      try{const saved=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(saved))historyEntries=saved.filter(entry=>entry&&typeof entry.task==='string'&&typeof entry.answer==='string'&&typeof entry.created_at==='string').slice(0,6)}catch{historyNotice.textContent='This browser could not read saved history.'}renderHistory();
+      const saveHistoryEntry=entry=>{historyEntries=[entry,...historyEntries.filter(item=>item.task!==entry.task||item.answer!==entry.answer)].slice(0,6);try{localStorage.setItem(historyKey,JSON.stringify(historyEntries));historyNotice.textContent=''}catch{historyNotice.textContent='This run is available now, but this browser could not save it for later.'}renderHistory()};
+      clearHistory.addEventListener('click',()=>{historyEntries=[];try{localStorage.removeItem(historyKey);historyNotice.textContent='Recent runs cleared.'}catch{historyNotice.textContent='History cleared for this page, but browser storage could not be updated.'}renderHistory()});
+      let lastSavedRun='';new MutationObserver(()=>{const final=out.querySelector('.final-answer'),notes=out.querySelector('.agent-notes');if(!final||!notes)return;const answer=final.querySelector('.answer-copy')?.innerText.trim(),task=field.value.trim();if(!answer||!task)return;const snapshot=task+'\\n'+answer;if(snapshot===lastSavedRun)return;lastSavedRun=snapshot;saveHistoryEntry({task,answer,created_at:new Date().toISOString(),mode:document.querySelector('#demo').checked?'demo':'model'})}).observe(out,{childList:true});
+      document.addEventListener('keydown',event=>{const command=event.ctrlKey||event.metaKey;if(!command)return;if(event.key.toLowerCase()==='k'){event.preventDefault();field.focus()}else if(event.key==='Enter'&&!event.target.closest('.follow-up')){event.preventDefault();form.requestSubmit()}});
+      fetch('/health').then(response=>response.json()).then(info=>{const detail=info.model_configured?info.provider+' · '+info.model:'No model API key is configured';setServerStatus(info.model_configured?'LIVE · '+detail:'SAMPLE ONLY · ADD API KEY',info.model_configured?'ready':'sample',detail)}).catch(()=>{const localFile=location.protocol==='file:',detail=localFile?'Start the web server with agent-team-web and open http://localhost:8000. Opening index.html directly cannot reach the sign-in or model API.':'Check that the Converge server is running.';setServerStatus(localFile?'OPEN THROUGH CONVERGE SERVER':'SERVER NOT CONNECTED','offline',detail)});
       field.addEventListener('input',()=>document.querySelector('#char-count').textContent=field.value.length);
       document.querySelectorAll('.idea').forEach(chip=>chip.addEventListener('click',()=>{field.value=chip.dataset.prompt;field.dispatchEvent(new Event('input'));document.querySelectorAll('.idea').forEach(other=>{const selected=other===chip;other.classList.toggle('active',selected);other.setAttribute('aria-pressed',String(selected))});field.focus()}));
-      const themePicker=document.querySelector('#theme-picker');let savedTheme='cinematic';try{savedTheme=localStorage.getItem('converge-theme')||'cinematic'}catch{};document.documentElement.dataset.theme=savedTheme;themePicker.value=savedTheme;themePicker.addEventListener('change',()=>{document.documentElement.dataset.theme=themePicker.value;try{localStorage.setItem('converge-theme',themePicker.value)}catch{}});
+      const themePicker=document.querySelector('#theme-picker');let savedTheme='paper';try{const storedTheme=localStorage.getItem('converge-theme-v2');savedTheme=storedTheme==='midnight'?'midnight':'paper';if(storedTheme!==savedTheme)localStorage.setItem('converge-theme-v2',savedTheme)}catch{};document.documentElement.dataset.theme=savedTheme;themePicker.value=savedTheme;themePicker.addEventListener('change',()=>{document.documentElement.dataset.theme=themePicker.value;document.querySelector('meta[name="theme-color"]').content=themePicker.value==='paper'?'#f4f0e7':'#101412';try{localStorage.setItem('converge-theme-v2',themePicker.value)}catch{}});
       const scene=document.querySelector('.ai-scene'),confluence=document.querySelector('.confluence');if(scene&&confluence&&!matchMedia('(prefers-reduced-motion: reduce)').matches){confluence.addEventListener('pointermove',event=>{const rect=confluence.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width-.5,y=(event.clientY-rect.top)/rect.height-.5;scene.style.transform=`rotateY(${x*10}deg) rotateX(${-y*8}deg) translateZ(12px)`});confluence.addEventListener('pointerleave',()=>{scene.style.transform=''})}
       const outputTabs=document.querySelector('#output-tabs');outputTabs.addEventListener('click',event=>{const tab=event.target.closest('button[data-view]');if(!tab)return;outputTabs.querySelectorAll('button').forEach(button=>{const selected=button===tab;button.classList.toggle('active',selected);button.setAttribute('aria-selected',String(selected))});const answer=out.querySelector('.final-answer'),notes=out.querySelector('.agent-notes');if(answer&&notes){answer.hidden=tab.dataset.view!=='answer';notes.hidden=tab.dataset.view!=='team'}});
       const showRunError=error=>{const title=document.createElement('strong'),message=document.createElement('p'),details=document.createElement('details'),summary=document.createElement('summary'),technical=document.createElement('p');out.className='error';title.textContent='This run could not be completed';message.textContent='Your prompt and attachments are still here. Check the connection or provider settings, then try again.';summary.textContent='Show technical details';technical.textContent=error instanceof Error?error.message:String(error);details.append(summary,technical);out.replaceChildren(title,message,details);out.setAttribute('role','alert')};
-      const addFollowup=final=>{if(final.querySelector('.follow-up'))return;const box=document.createElement('section'),form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),send=document.createElement('button'),note=document.createElement('div');box.className='follow-up';label.textContent='KEEP THINKING IT THROUGH';input.type='text';input.maxLength=1000;input.placeholder='Ask a follow-up about this answer…';input.required=true;send.type='submit';send.textContent='Ask follow-up →';note.className='follow-up-note';note.textContent='Your earlier answer stays in context.';form.append(label,input,send);box.append(form,note);final.append(box);form.addEventListener('submit',async event=>{event.preventDefault();const question=input.value.trim();if(!question)return;send.disabled=true;send.textContent='Thinking…';state.textContent='Working on your follow-up';try{const previous=final.querySelector('.answer-copy').innerText;const task='Original brief:\n'+field.value+'\n\nPrevious answer:\n'+previous+'\n\nFollow-up question:\n'+question;const options={language:document.querySelector('#language').value,detail:document.querySelector('#detail').value,format:document.querySelector('#format').value,focus:'Answer the follow-up using the prior answer as context.',speed:'Fast answer'};const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task,demo:document.querySelector('#demo').checked,options,attachments:files.map(({name,mime,data})=>({name,mime,data}))})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');const reply=document.createElement('article'),title=document.createElement('h3'),content=document.createElement('div');reply.className='follow-answer';title.textContent='Follow-up';content.className='answer-copy';content.innerHTML=markdownHTML(data.answer||data.agents[data.agents.length-1].output);reply.append(title,content);box.before(reply);input.value='';report+='\n\n## Follow-up\n\n'+(data.answer||'');state.textContent='Follow-up answered · Fast answer'}catch(error){const message=document.createElement('div');message.className='follow-up-error';message.textContent=error.message;box.append(message);state.textContent='Follow-up could not complete'}finally{send.disabled=false;send.textContent='Ask follow-up →'}})};
+      const userMessage=text=>{const message=document.createElement('div'),label=document.createElement('strong'),content=document.createElement('p');message.className='conversation-user';label.textContent='YOU';content.textContent=text;message.append(label,content);return message};
+      const addFollowup=(final,suggestions=[])=>{
+        if(final.querySelector('.follow-up'))return;
+        const initialQuestion=field.value.trim()||'Analyze the attached files.';
+        const initialAnswer=final.querySelector('.answer-copy').innerText.trim();
+        const conversation=[{role:'user',content:initialQuestion},{role:'assistant',content:initialAnswer}];
+        const box=document.createElement('section'),form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),send=document.createElement('button'),note=document.createElement('div');
+        if(!final.querySelector('.conversation-user'))final.prepend(userMessage(initialQuestion));
+        box.className='follow-up';label.textContent='KEEP THE CONVERSATION GOING';input.type='text';input.maxLength=1000;input.placeholder='Ask a follow-up about this answer…';input.required=true;send.type='submit';send.textContent='Ask follow-up →';note.className='follow-up-note';note.textContent='Recent messages stay in context · one model call per follow-up.';form.append(label,input,send);box.append(form,note);
+        if(suggestions.length){const suggestionBox=document.createElement('div'),heading=document.createElement('span');suggestionBox.className='follow-suggestions';heading.className='follow-suggestions-label';heading.textContent='QUESTIONS TO EXPLORE FROM THIS PDF';suggestionBox.append(heading);suggestions.slice(0,3).forEach(question=>{const suggestion=document.createElement('button');suggestion.type='button';suggestion.className='follow-suggestion';suggestion.textContent=question;suggestion.addEventListener('click',()=>{input.value=question;form.requestSubmit()});suggestionBox.append(suggestion)});box.append(suggestionBox)}
+        final.append(box);
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();
+          const question=input.value.trim();
+          if(!question)return;
+          send.disabled=true;send.textContent='Thinking…';state.textContent='Working on your follow-up';
+          try{
+            const context=[...conversation,{role:'user',content:question}].slice(-12);
+            const options={language:document.querySelector('#language').value,detail:document.querySelector('#detail').value,format:document.querySelector('#format').value,focus:'Answer the latest follow-up using the recent conversation context.',speed:'Fast answer'};
+            const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:question,conversation:context,team:getSelectedTeam(),demo:document.querySelector('#demo').checked,options,attachments:files.map(({name,mime,data})=>({name,mime,data}))})});
+            if(response.status===401){window.location.replace('/auth/google/start');return}
+            const data=await response.json();
+            if(!response.ok)throw new Error(data.error||'Request failed');
+            const answer=data.answer||data.agents?.[data.agents.length-1]?.output;
+            if(typeof answer!=='string'||!answer)throw new Error('The model returned an empty answer.');
+            const reply=document.createElement('article'),title=document.createElement('h3'),content=document.createElement('div');
+            reply.className='follow-answer';title.textContent='CONVERGE · FOLLOW-UP';content.className='answer-copy';content.innerHTML=markdownHTML(answer);reply.append(title,content);box.before(userMessage(question),reply);
+            conversation.push({role:'user',content:question},{role:'assistant',content:answer});conversation.splice(0,Math.max(0,conversation.length-12));input.value='';report+='\n\n## Follow-up\n\n**You:** '+question+'\n\n'+answer;if(pdfReport)pdfReport.answer+='\n\n## Follow-up\n\n**You:** '+question+'\n\n'+answer;state.textContent='Follow-up answered · Fast answer';
+          }catch(error){const message=document.createElement('div');message.className='follow-up-error';message.textContent=error.message;box.append(message);state.textContent='Follow-up could not complete'}
+          finally{send.disabled=false;send.textContent='Ask follow-up →'}
+        });
+      };
       const outputObserver=new MutationObserver(()=>{const final=out.querySelector('.final-answer'),notes=out.querySelector('.agent-notes');if(final&&notes){outputTabs.hidden=false;const teamTab=outputTabs.querySelector('[data-view="team"]');teamTab.textContent='Team notes · '+notes.querySelectorAll('.agent-note').length;addFollowup(final)}});outputObserver.observe(out,{childList:true});
-      const nativeFetch=window.fetch.bind(window);window.fetch=(url,options={})=>{if(url==='/api/run'){const headers=new Headers(options.headers||{}),workspaceKey=document.querySelector('#access-key')?.value;if(workspaceKey)headers.set('X-Access-Key',workspaceKey);options={...options,headers}}return nativeFetch(url,options)};
       const escapeHTML=value=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
       const markdownHTML=value=>{const lines=escapeHTML(value).split('\n'),html=[];let paragraph=[],listType='',code=[],inCode=false;const inline=s=>s.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/\$\$([^$]+)\$\$/g,'<div class="answer-formula">$1</div>').replace(/\$([^$\n]+)\$/g,'<span class="answer-formula-inline">$1</span>').replace(/\\\((.+?)\\\)/g,'<span class="answer-formula-inline">$1</span>').replace(/\\\[([\s\S]+?)\\\]/g,'<div class="answer-formula">$1</div>');const flush=()=>{if(paragraph.length){html.push('<p>'+inline(paragraph.join(' '))+'</p>');paragraph=[]}};const closeList=()=>{if(listType){html.push(listType==='ol'?'</ol>':'</ul>');listType=''}};for(const line of lines){if(/^```/.test(line)){flush();closeList();if(inCode){html.push('<pre><code>'+escapeHTML(code.join('\n'))+'</code></pre>');code=[];inCode=false}else{inCode=true}continue}if(inCode){code.push(line);continue}const h=line.match(/^(#{1,6})\s+(.+)/),bullet=line.match(/^\s*[-*]\s+(.+)/),number=line.match(/^\s*\d+[.)]\s+(.+)/);if(h){flush();closeList();const level=Math.min(h[1].length,3);html.push('<h'+level+'>'+inline(h[2])+'</h'+level+'>')}else if(bullet||number){flush();const next=number?'ol':'ul';if(listType!==next){closeList();html.push('<'+next+'>');listType=next}html.push('<li>'+inline((bullet||number)[1])+'</li>')}else if(!line.trim()){flush();closeList()}else{closeList();paragraph.push(line.trim())}}flush();closeList();if(code.length)html.push('<pre><code>'+escapeHTML(code.join('\n'))+'</code></pre>');return html.join('')};
       const drawFiles=()=>{chips.className='file-chips';chips.replaceChildren(...files.map((item,index)=>{const chip=document.createElement('span'),remove=document.createElement('button');chip.className='file-chip';chip.append(document.createTextNode(item.name));remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.name);remove.onclick=()=>{files.splice(index,1);drawFiles()};chip.append(remove);return chip}))};
+      const sidebarToggle=document.querySelector('#sidebar-toggle');
+      const sidebarMedia=matchMedia('(max-width: 720px)');
+      const syncSidebarExpanded=()=>sidebarToggle.setAttribute('aria-expanded',String(sidebarMedia.matches?document.body.classList.contains('sidebar-open'):!document.body.classList.contains('sidebar-collapsed')));
+      syncSidebarExpanded();
+      sidebarMedia.addEventListener('change',()=>{document.body.classList.remove('sidebar-open','sidebar-collapsed');syncSidebarExpanded()});
+      sidebarToggle.addEventListener('click',()=>{if(sidebarMedia.matches)document.body.classList.toggle('sidebar-open');else document.body.classList.toggle('sidebar-collapsed');syncSidebarExpanded()});
+      document.querySelectorAll('.sidebar-nav a').forEach(link=>link.addEventListener('click',()=>{document.body.classList.remove('sidebar-open');syncSidebarExpanded()}));
+      document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.body.classList.remove('sidebar-open');syncSidebarExpanded()}});
+      document.querySelector('#new-chat').addEventListener('click',()=>{setPageView('workspace');field.value='';field.dispatchEvent(new Event('input'));files=[];drawFiles();out.className='empty';const empty=document.createElement('div'),copyText=document.createElement('div'),title=document.createElement('strong'),description=document.createElement('p');empty.className='empty-state';copyText.append(title,description);title.textContent='Your next clear answer starts here.';description.textContent='Ask a question or add a document to begin.';empty.append(copyText);out.replaceChildren(empty);out.removeAttribute('aria-busy');out.removeAttribute('role');state.textContent='Ready when you are';report='';pdfReport=null;copy.disabled=save.disabled=pdfDownload.disabled=true;document.querySelector('#output-tabs').hidden=true;document.body.classList.remove('sidebar-open');syncSidebarExpanded();welcomeNotice.hidden=true;field.focus()});
+      const loadPickerApi=()=>{if(window.google?.picker)return Promise.resolve();if(pickerApiPromise)return pickerApiPromise;pickerApiPromise=new Promise((resolve,reject)=>{let timer;const ready=()=>{clearTimeout(timer);resolve()};const fail=message=>{clearTimeout(timer);reject(new Error(message))};timer=setTimeout(()=>fail('Google Drive Picker timed out. Check the connection and try again.'),10000);const load=()=>{if(!window.gapi){fail('Google Drive Picker did not load. Check the connection and try again.');return}window.gapi.load('picker',{callback:ready})};const script=document.querySelector('#google-picker-script');if(window.gapi)load();else{script.addEventListener('load',load,{once:true});script.addEventListener('error',()=>fail('Google Drive Picker could not load.'),{once:true})}}).catch(error=>{pickerApiPromise=null;throw error});return pickerApiPromise};
+      driveButton.addEventListener('click',async()=>{if(!drivePickerConfig?.ready)return;driveButton.disabled=true;driveButton.textContent='Opening Drive…';try{const tokenResponse=await fetch('/api/drive/token',{cache:'no-store'});if(tokenResponse.status===401){window.location.replace('/auth/google/start');return}const tokenData=await tokenResponse.json();if(!tokenResponse.ok)throw new Error(tokenData.error||'Could not connect to Google Drive.');await loadPickerApi();const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/pdf').setIncludeFolders(false);const picker=new google.picker.PickerBuilder().addView(view).setOAuthToken(tokenData.access_token).setDeveloperKey(drivePickerConfig.api_key).setAppId(drivePickerConfig.app_id).setOrigin(window.location.origin).setCallback(async data=>{if(data.action===google.picker.Action.CANCEL)return;if(data.action!==google.picker.Action.PICKED){chips.className='upload-error';chips.textContent='Google Drive Picker could not complete. Check the Google API settings and retry.';return}const selected=data.docs?.[0];if(!selected)return;try{const response=await fetch('/api/drive/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file_id:selected.id})});if(response.status===401){window.location.replace('/auth/google/start');return}const imported=await response.json();if(!response.ok)throw new Error(imported.error||'Could not import that Drive PDF.');files=files.filter(item=>item.kind!=='pdf');files.push({...imported,kind:'pdf'});drawFiles();chips.setAttribute('role','status')}catch(error){chips.className='upload-error';chips.textContent=error.message}}).build();picker.setVisible(true)}catch(error){chips.className='upload-error';chips.textContent=error.message}finally{driveButton.disabled=false;driveButton.textContent='＋ From Google Drive'}});
       document.querySelector('#photo-files').addEventListener('change',async event=>{try{const room=3-files.filter(item=>item.kind==='image').length;for(const file of [...event.target.files].slice(0,room)){if(!file.type.startsWith('image/'))throw new Error('Choose a photo or image file.');let data,mime='image/jpeg';if(window.createImageBitmap){const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();data=await new Promise(resolve=>canvas.toBlob(async blob=>resolve(await readData(blob)),'image/jpeg',.82))}else{if(file.size>5_000_000)throw new Error('Choose a photo under 5 MB.');data=await readData(file);mime=file.type}files.push({name:file.name,mime,data,kind:'image'})}drawFiles()}catch(error){chips.className='upload-error';chips.textContent=error.message}finally{event.target.value=''}});
       document.querySelector('#pdf-file').addEventListener('change',async event=>{try{const file=event.target.files[0];if(!file)return;if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))throw new Error('Choose a PDF file.');if(file.size>8_000_000)throw new Error('PDF limit is 8 MB.');files=files.filter(item=>item.kind!=='pdf');files.push({name:file.name,mime:'application/pdf',data:await readData(file),kind:'pdf'});drawFiles()}catch(error){chips.className='upload-error';chips.textContent=error.message}finally{event.target.value=''}});
-      document.addEventListener('submit',async event=>{if(event.target!==form)return;event.preventDefault();event.stopImmediatePropagation();let task=field.value.trim();if(!task){task=files.some(item=>item.kind==='pdf')?'Read the attached PDF carefully and provide a clear summary, key points, important details, and practical next steps.':files.length?'Describe and analyze the attached image(s), and extract any useful text or important details.':''}if(!task){out.className='error';out.textContent='Enter a question or attach a photo/PDF first.';state.textContent='Add a brief to begin';return}button.disabled=true;button.textContent='Working…';const selectedSpeed=document.querySelector('#speed').value;state.textContent=selectedSpeed==='Fast answer'?'One model call · fastest workflow':'Planner and researcher are working together';out.className='thinking';out.textContent='Reading the brief and preparing an answer…';out.setAttribute('aria-busy','true');out.removeAttribute('role');copy.disabled=save.disabled=true;document.querySelector('.results').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
-        try{const options={language:document.querySelector('#language').value,detail:document.querySelector('#detail').value,format:document.querySelector('#format').value,focus:document.querySelector('#focus').value.trim(),speed:document.querySelector('#speed').value};const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task,demo:document.querySelector('#demo').checked,options,attachments:files.map(({name,mime,data})=>({name,mime,data}))})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');out.className='result-stack';const final= document.createElement('article');final.className='final-answer';const finalLabel=document.createElement('div');finalLabel.className='final-label';finalLabel.textContent='THE TEAM’S ANSWER';const finalBody=document.createElement('div');finalBody.className='answer-copy';finalBody.innerHTML=markdownHTML(data.answer||data.agents[data.agents.length-1].output);final.append(finalLabel,finalBody);const notes=document.createElement('div');notes.className='agent-notes';for(const agent of data.agents){const detail=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');detail.className='agent-note';summary.textContent=agent.agent+' · '+agent.role;body.className='answer-copy';body.innerHTML=markdownHTML(agent.output);detail.append(summary,body);notes.append(detail)}out.replaceChildren(final,notes);report='# Workroom notes\n\n## Brief\n'+data.task+'\n\n'+data.agents.map(agent=>'## '+agent.agent+'\n\n'+agent.output).join('\n\n');copy.disabled=save.disabled=false;state.textContent=(data.mode==='demo'?'Sample':'Live model')+' · '+data.options.speed+' · just now';
-        }catch(error){showRunError(error);state.textContent='Could not complete run'}finally{out.setAttribute('aria-busy','false');button.disabled=false;button.textContent='Build my answer →'}
+      document.addEventListener('submit',async event=>{
+        if(event.target!==form)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        let task=field.value.trim();
+        if(!task){
+          task=files.some(item=>item.kind==='pdf')
+            ?'Read the attached PDF carefully and provide a clear summary, key points, important details, and practical next steps.'
+            :files.length
+              ?'Describe and analyze the attached image(s), and extract any useful text or important details.'
+              :'';
+        }
+        if(!task){out.className='error';out.textContent='Enter a question or attach a photo/PDF first.';state.textContent='Add a brief to begin';return}
+        button.disabled=true;button.textContent='Working…';
+        const selectedSpeed=document.querySelector('#speed').value;
+        state.textContent=selectedSpeed==='Fast answer'?'One model call · fastest workflow':'Preparing the selected team';
+        out.className='thinking';out.textContent='Reading the brief and preparing an answer…';out.setAttribute('aria-busy','true');out.removeAttribute('role');pdfReport=null;copy.disabled=save.disabled=pdfDownload.disabled=true;
+        document.querySelector('.results').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+        try{
+          const options={language:document.querySelector('#language').value,detail:document.querySelector('#detail').value,format:document.querySelector('#format').value,focus:document.querySelector('#focus').value.trim(),speed:selectedSpeed};
+          const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task,team:getSelectedTeam(),demo:document.querySelector('#demo').checked,options,attachments:files.map(({name,mime,data})=>({name,mime,data}))})});
+          if(response.status===401){window.location.replace('/auth/google/start');return}
+          const data=await response.json();
+          if(!response.ok)throw new Error(data.error||'Request failed');
+          const answer=data.answer||data.agents?.[data.agents.length-1]?.output;
+          if(typeof answer!=='string'||!answer)throw new Error('The model returned an empty answer.');
+          out.className='result-stack';
+          const final=document.createElement('article'),finalLabel=document.createElement('div'),finalBody=document.createElement('div');
+          final.className='final-answer';finalLabel.className='final-label';finalLabel.textContent='THE TEAM’S ANSWER';finalBody.className='answer-copy';finalBody.innerHTML=markdownHTML(answer);final.append(finalLabel,finalBody);
+          const notes=document.createElement('div');notes.className='agent-notes';
+          for(const agent of data.agents||[]){const detail=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');detail.className='agent-note';summary.textContent=agent.agent+' · '+agent.role;body.className='answer-copy';body.innerHTML=markdownHTML(agent.output);detail.append(summary,body);notes.append(detail)}
+          out.replaceChildren(final,notes);addFollowup(final,Array.isArray(data.suggested_questions)?data.suggested_questions:[]);
+          report='# Workroom notes\n\n## Brief\n'+data.task+'\n\n'+(data.agents||[]).map(agent=>'## '+agent.agent+'\n\n'+agent.output).join('\n\n');
+          pdfReport={task,answer};copy.disabled=save.disabled=pdfDownload.disabled=false;state.textContent=(data.mode==='demo'?'Sample':'Live model')+' · '+data.options.speed+' · '+(data.agents||[]).length+' agent(s)';
+        }catch(error){showRunError(error);state.textContent='Could not complete run'}
+        finally{out.setAttribute('aria-busy','false');button.disabled=false;button.textContent='Build my answer →'}
       },true);
       copy.addEventListener('click',async()=>{if(report){await navigator.clipboard.writeText(report);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy',1400)}});
       save.addEventListener('click',()=>{if(!report)return;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([report],{type:'text/markdown'}));link.download='workroom-notes.md';link.click();URL.revokeObjectURL(link.href)});
+      pdfDownload.addEventListener('click',async()=>{if(!pdfReport)return;pdfDownload.disabled=true;pdfDownload.textContent='Preparing PDF…';try{const response=await fetch('/api/export/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pdfReport)});if(response.status===401){window.location.replace('/');return}if(!response.ok){let detail={};try{detail=await response.json()}catch{}throw new Error(detail.error||'Could not create the PDF. Please try again.')}const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='converge-answer.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);state.textContent='PDF downloaded';state.title='Your Converge answer was saved as a PDF.'}catch(error){state.textContent='PDF export failed';state.title=error.message}finally{pdfDownload.disabled=!pdfReport;pdfDownload.textContent='Download PDF'}});
     })();
   </script>
 </body>
