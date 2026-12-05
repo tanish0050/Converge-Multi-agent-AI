@@ -25,13 +25,7 @@ services:
         sync: false
       - key: GOOGLE_PICKER_APP_ID
         sync: false
-      - key: WELCOME_EMAIL_SMTP_HOST
-        sync: false
-      - key: WELCOME_EMAIL_SMTP_PORT
-        value: "587"
-      - key: WELCOME_EMAIL_SMTP_USER
-        sync: false
-      - key: WELCOME_EMAIL_SMTP_PASSWORD
+      - key: BREVO_API_KEY
         sync: false
       - key: WELCOME_EMAIL_FROM
         sync: false

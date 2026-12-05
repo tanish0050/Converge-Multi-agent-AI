@@ -9,9 +9,7 @@ import logging
 import os
 import re
 import secrets
-import smtplib
 import sqlite3
-import ssl
 import threading
 import time
 import urllib.error
@@ -20,7 +18,7 @@ import urllib.request
 from collections import defaultdict, deque
 from contextlib import closing
 from email.message import EmailMessage
-from email.utils import formataddr, parseaddr
+from email.utils import parseaddr
 from io import BytesIO
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -164,9 +162,7 @@ def _register_email_user(email: str, name: str) -> bool:
 
 def _email_otp_is_configured() -> bool:
     return all(os.getenv(key, "").strip() for key in (
-        "WELCOME_EMAIL_SMTP_HOST",
-        "WELCOME_EMAIL_SMTP_USER",
-        "WELCOME_EMAIL_SMTP_PASSWORD",
+        "BREVO_API_KEY",
         "WELCOME_EMAIL_FROM",
     ))
 
@@ -200,29 +196,45 @@ def _email_layout(preheader: str, content: str) -> str:
 
 
 def _send_email_message(message: EmailMessage) -> bool | None:
-    host = os.getenv("WELCOME_EMAIL_SMTP_HOST", "").strip()
-    username = os.getenv("WELCOME_EMAIL_SMTP_USER", "").strip()
-    password = os.getenv("WELCOME_EMAIL_SMTP_PASSWORD", "").strip()
+    api_key = os.getenv("BREVO_API_KEY", "").strip()
     sender = os.getenv("WELCOME_EMAIL_FROM", "").strip()
-    if not all((host, username, password, sender)):
+    if not all((api_key, sender)):
         return None
     try:
-        port = int(os.getenv("WELCOME_EMAIL_SMTP_PORT", "587"))
-        if port < 1 or port > 65535:
-            raise ValueError("SMTP port must be between 1 and 65535.")
         _, sender_address = parseaddr(sender)
         if not sender_address:
             raise ValueError("WELCOME_EMAIL_FROM must contain a valid email address.")
-        message["From"] = formataddr(("Converge", sender_address))
-        context = ssl.create_default_context()
-        with smtplib.SMTP(host, port, timeout=12) as client:
-            client.ehlo()
-            client.starttls(context=context)
-            client.ehlo()
-            client.login(username, password)
-            client.send_message(message)
+        _, recipient_address = parseaddr(str(message.get("To", "")))
+        if not recipient_address:
+            raise ValueError("Email message must have a valid recipient.")
+        text_part = message.get_body(preferencelist=("plain",))
+        html_part = message.get_body(preferencelist=("html",))
+        payload = {
+            "sender": {"name": "Converge", "email": sender_address},
+            "to": [{"email": recipient_address}],
+            "subject": str(message.get("Subject", "")),
+        }
+        if text_part is not None:
+            payload["textContent"] = text_part.get_content()
+        if html_part is not None:
+            payload["htmlContent"] = html_part.get_content()
+        request = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "accept": "application/json",
+                "api-key": api_key,
+                "content-type": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=12):
+            pass
         return True
-    except (OSError, ValueError, smtplib.SMTPException, ssl.SSLError) as exc:
+    except urllib.error.HTTPError as exc:
+        logger.warning("Converge email API rejected the request (HTTP %s).", exc.code)
+        return False
+    except (OSError, ValueError) as exc:
         logger.warning("Converge email could not be sent (%s).", type(exc).__name__)
         return False
 

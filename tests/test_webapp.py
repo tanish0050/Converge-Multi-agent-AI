@@ -642,31 +642,29 @@ class GoogleOAuthFlowTests(unittest.TestCase):
         self.assertFalse(returning_login)
 
     @patch.dict(os.environ, {
-        "WELCOME_EMAIL_SMTP_HOST": "smtp.example.test",
-        "WELCOME_EMAIL_SMTP_PORT": "587",
-        "WELCOME_EMAIL_SMTP_USER": "mailer@example.test",
-        "WELCOME_EMAIL_SMTP_PASSWORD": "test-password",
+        "BREVO_API_KEY": "test-api-key",
         "WELCOME_EMAIL_FROM": "mailer@example.test",
         "CONVERGE_PUBLIC_URL": "https://converge.example.test",
     })
-    @patch("agent_team.webapp.smtplib.SMTP")
-    def test_welcome_email_uses_configured_smtp_without_blocking_auth(self, smtp):
-        client = smtp.return_value.__enter__.return_value
+    @patch("agent_team.webapp.urllib.request.urlopen")
+    def test_welcome_email_uses_configured_brevo_api_without_blocking_auth(self, urlopen):
+        response = urlopen.return_value.__enter__.return_value
 
         sent = webapp._send_welcome_email("person@example.test", "Test User")
 
         self.assertTrue(sent)
-        client.starttls.assert_called_once()
-        client.login.assert_called_once_with("mailer@example.test", "test-password")
-        message = client.send_message.call_args.args[0]
-        self.assertEqual(message["To"], "person@example.test")
-        self.assertEqual(message["Subject"], "Welcome to Converge")
-        self.assertEqual(message["From"], "Converge <mailer@example.test>")
-        self.assertIn("https://converge.example.test", message.get_body().get_content())
-        html_body = message.get_body(("html",)).get_content()
-        self.assertIn("YOUR MULTI-AGENT WORKSPACE", html_body)
-        self.assertIn("Planner", html_body)
-        self.assertIn("Open your Converge workspace", html_body)
+        self.assertIsNotNone(response)
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(request.get_header("Api-key"), "test-api-key")
+        payload = json.loads(request.data)
+        self.assertEqual(payload["sender"], {"name": "Converge", "email": "mailer@example.test"})
+        self.assertEqual(payload["to"], [{"email": "person@example.test"}])
+        self.assertEqual(payload["subject"], "Welcome to Converge")
+        self.assertIn("https://converge.example.test", payload["textContent"])
+        self.assertIn("YOUR MULTI-AGENT WORKSPACE", payload["htmlContent"])
+        self.assertIn("Planner", payload["htmlContent"])
+        self.assertIn("Open your Converge workspace", payload["htmlContent"])
 
 
 class EmailOtpLoginTests(unittest.TestCase):
@@ -704,27 +702,23 @@ class EmailOtpLoginTests(unittest.TestCase):
     def _email_environment(self):
         return patch.dict(os.environ, {
             "CONVERGE_DB_PATH": self.database_path,
-            "WELCOME_EMAIL_SMTP_HOST": "smtp.example.test",
-            "WELCOME_EMAIL_SMTP_PORT": "587",
-            "WELCOME_EMAIL_SMTP_USER": "mailer@example.test",
-            "WELCOME_EMAIL_SMTP_PASSWORD": "test-password",
+            "BREVO_API_KEY": "test-api-key",
             "WELCOME_EMAIL_FROM": "mailer@example.test",
         }, clear=True)
 
-    @patch("agent_team.webapp.smtplib.SMTP")
-    def test_signin_email_is_branded_and_has_plain_text_fallback(self, smtp):
+    @patch("agent_team.webapp.urllib.request.urlopen")
+    def test_signin_email_is_branded_and_has_plain_text_fallback(self, urlopen):
         with self._email_environment():
             self.assertTrue(webapp._send_email_login_code("person@example.test", "246810"))
 
-        message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
-        self.assertEqual(message["From"], "Converge <mailer@example.test>")
-        self.assertIn("246810", message.get_body().get_content())
-        html_body = message.get_body(("html",)).get_content()
-        self.assertIn("246810", html_body)
-        self.assertIn("10 minutes", html_body)
-        self.assertIn("SECURE SIGN-IN", html_body)
+        payload = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(payload["sender"], {"name": "Converge", "email": "mailer@example.test"})
+        self.assertIn("246810", payload["textContent"])
+        self.assertIn("246810", payload["htmlContent"])
+        self.assertIn("10 minutes", payload["htmlContent"])
+        self.assertIn("SECURE SIGN-IN", payload["htmlContent"])
 
-    def test_email_sign_in_is_not_advertised_without_smtp_configuration(self):
+    def test_email_sign_in_is_not_advertised_without_api_configuration(self):
         with patch.dict(os.environ, {}, clear=True):
             request = urllib.request.Request(
                 f"http://127.0.0.1:{self.server.server_port}/api/login-options",
